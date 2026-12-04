@@ -1,0 +1,35 @@
+{
+  "run_at": "2026-12-04 12:30",
+  "llm_model": "openai/gpt-oss-20b",
+  "embedding_model": "sentence-transformers/paraphrase-MiniLM-L6-v2",
+  "n_questions": 21,
+  "n_off_topic": 8,
+  "retrieval_hit_at_1": 0.9523809523809523,
+  "retrieval_hit_at_4": 1.0,
+  "retrieval_mrr": 0.9682539682539681,
+  "rag_avg_correctness": 4.857142857142857,
+  "rag_share_correct": 1.0,
+  "rag_contradiction_rate": 0.0,
+  "rag_avg_seconds": 4.138571428571429,
+  "off_topic_decline_rate": 1.0,
+  "retrieval_hit_at_4_by_topic": {
+    "Adaptability": 1.0,
+    "Our Strategy": 1.0,
+    "Personal Life": 1.0,
+    "Psychology": 1.0,
+    "Risk Management": 1.0,
+    "Strategy Development": 1.0,
+    "Timing": 1.0
+  },
+  "rag_correctness_by_topic": {
+    "Adaptability": 5.0,
+    "Our Strategy": 4.67,
+    "Personal Life": 4.33,
+    "Psychology": 5.0,
+    "Risk Management": 5.0,
+    "Strategy Development": 5.0,
+    "Timing": 5.0
+  },
+  "baseline_avg_correctness": 3.8095238095238093,
+  "baseline_share_correct": 0.7142857142857143
+}

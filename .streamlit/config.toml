@@ -1,0 +1,11 @@
+# Streamlit theme and settings for the Soros Trader Bot
+[theme]
+base = "dark"
+primaryColor = "#D4A84B"             # gold accent (buttons, sliders, links)
+backgroundColor = "#0B1220"          # deep navy page background
+secondaryBackgroundColor = "#141C2E" # sidebar, inputs, cards
+textColor = "#E2E8F0"                # soft white text
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"              # hides the developer "Deploy" button

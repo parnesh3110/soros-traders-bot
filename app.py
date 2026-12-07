@@ -33,8 +33,8 @@ BOT_AVATAR = ":material/psychology:"
 EXAMPLE_QUESTIONS = [
     "What is reflexivity?",
     "How did Soros break the Bank of England?",
-    "How did Soros manage risk?",
-    "Why does our strategy use a stop-loss?",
+    "What is cointegration?",
+    "How does pairs trading relate to Soros's reflexivity?",
 ]
 RESULT_QUESTIONS = [
     "Explain my backtest results",
@@ -220,11 +220,11 @@ def backtest_summary(results):
 def home_page():
     st.markdown(
         '<div class="hero">'
-        '<div class="eyebrow">GenAI · Trading · Final Project</div>'
+        '<div class="eyebrow">GenAI · Pairs Trading · Final Project</div>'
         '<h1>Think like George Soros.<br><span>Test his ideas on real markets.</span></h1>'
-        '<p>Ask an AI assistant grounded in our George Soros knowledge base, then backtest a '
-        'Soros-style trend strategy on NVIDIA or any stocks you choose, and let the bot '
-        'explain your results.</p>'
+        '<p>Ask an AI assistant grounded in our George Soros knowledge base, test whether two assets '
+        'are cointegrated, backtest the course\'s pairs trading model, and let the bot explain '
+        'your results.</p>'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -232,23 +232,23 @@ def home_page():
     st.markdown(
         '<div class="stats">'
         f'<div class="stat"><div class="num">{n_docs}</div><div class="lbl">QA pairs in the knowledge base</div></div>'
-        f'<div class="stat"><div class="num">{len(labels)}</div><div class="lbl">Topics, from psychology to risk</div></div>'
-        '<div class="stat"><div class="num">2015 →</div><div class="lbl">Years of daily price history</div></div>'
-        f'<div class="stat"><div class="num">Up to {MAX_STOCKS}</div><div class="lbl">Stocks compared side by side</div></div>'
+        f'<div class="stat"><div class="num">{len(labels)}</div><div class="lbl">Topics, from psychology to pairs trading</div></div>'
+        '<div class="stat"><div class="num">50</div><div class="lbl">Suggested pairs to test, by sector</div></div>'
+        '<div class="stat"><div class="num">p &lt; 0.05</div><div class="lbl">Engle-Granger cointegration check</div></div>'
         '</div>',
         unsafe_allow_html=True,
     )
 
     cards = [
         ("💬", "Ask the Soros Bot",
-         "Chat about Soros's life, reflexivity, timing, risk management and psychology. "
-         "Every answer shows the sources it came from.", chat_page, "Start chatting"),
-        ("📊", "Backtest and compare",
-         "Pick up to four stocks, tune the trend and stop-loss rules, and compare the strategy "
-         "with buy-and-hold on interactive charts.", backtest_pg, "Open the backtest"),
+         "Chat about Soros's life, reflexivity, risk management, and how pairs trading and "
+         "cointegration work. Every answer shows its sources.", chat_page, "Start chatting"),
+        ("⚖️", "Pairs Trading",
+         "Pick two assets, optionally test for cointegration, and backtest the course's pairs model "
+         "with spread and profit-and-loss charts.", pairs_pg, "Open Pairs Trading"),
         ("🎓", "Understand your results",
-         "After a backtest, ask the bot to explain your numbers, the worst periods, "
-         "and how the results connect to Soros's ideas.", chat_page, "Ask about your results"),
+         "After a backtest, ask the bot why a pair made or lost money, which month was worst, "
+         "and how it connects to Soros's ideas.", chat_page, "Ask about your results"),
     ]
     cols = st.columns(3)
     for col, (icon, title, text, page, link_label) in zip(cols, cards):
@@ -271,19 +271,21 @@ def home_page():
         '</div>',
         unsafe_allow_html=True,
     )
-    st.markdown("**The backtest**")
+    st.markdown("**Pairs trading (course notebook model)**")
     st.markdown(
         '<div class="pipeline">'
-        '<div class="pipe-step"><b>1 · Choose</b>Stocks, dates and rules</div><div class="pipe-arrow">→</div>'
-        '<div class="pipe-step"><b>2 · Download</b>Daily prices from Yahoo Finance</div><div class="pipe-arrow">→</div>'
-        '<div class="pipe-step"><b>3 · Simulate</b>Trend signals + trailing stop-loss</div><div class="pipe-arrow">→</div>'
-        '<div class="pipe-step"><b>4 · Compare</b>Strategy vs buy-and-hold, across stocks</div><div class="pipe-arrow">→</div>'
-        '<div class="pipe-step"><b>5 · Discuss</b>Ask the bot to explain the results</div>'
+        '<div class="pipe-step"><b>1 · Choose</b>Two assets and a date range</div><div class="pipe-arrow">→</div>'
+        '<div class="pipe-step"><b>2 · Test</b>Cointegration (optional)</div><div class="pipe-arrow">→</div>'
+        '<div class="pipe-step"><b>3 · Hedge</b>OLS hedge ratio β and the spread</div><div class="pipe-arrow">→</div>'
+        '<div class="pipe-step"><b>4 · Trade</b>Enter beyond ±1.2σ, exit near the mean</div><div class="pipe-arrow">→</div>'
+        '<div class="pipe-step"><b>5 · Report</b>Spread chart and profit &amp; loss</div>'
         '</div>',
         unsafe_allow_html=True,
     )
+    st.caption("Also included: a Soros-style **Trend Backtest** (moving averages and a trailing stop-loss) "
+               "and an **Evaluation** page measuring the chatbot's accuracy.")
+    st.page_link(backtest_pg, label="Open the Trend Backtest", icon=":material/arrow_forward:")
     footer()
-
 
 # =====================================================================
 # Page: Chatbot
@@ -316,34 +318,44 @@ def question_buttons(questions, key_prefix):
 
 
 def chatbot_page():
-    results = latest_results()
+    from pairs_page import PAIRS_RESULT_QUESTIONS, pairs_summary  # pairs page lives in its own file
+
+    trend_results = latest_results()                      # from the Trend Backtest page
+    pairs_result = st.session_state.get("pairs_result")   # from the Pairs Trading page
+    pairs_label = (f"Pairs: {pairs_result['asset_y']} vs {pairs_result['asset_x']} · "
+                   f"{pairs_result['params']['start']} to {pairs_result['params']['end']}"
+                   if pairs_result is not None else None)
+    trend_label = f"Trend: {results_label(trend_results)}" if trend_results else None
 
     with st.sidebar:
         st.markdown("### Chat settings")
         topic = st.selectbox("Topic filter", ["All topics"] + labels)
         show_sources = st.toggle("Show sources", value=True)
-        st.markdown("### Your backtest")
-        if results:
+        st.markdown("### Your results")
+        if pairs_label or trend_label:
             use_results = st.toggle(
                 "Let the bot use my latest results", value=True,
-                help="Sends a summary of your latest backtest to the bot so it can explain your numbers.",
+                help="Sends a summary of your latest backtests to the bot so it can explain your numbers.",
             )
-            st.caption(results_label(results))
+            for text in (pairs_label, trend_label):
+                if text:
+                    st.caption(text)
         else:
             use_results = False
-            st.caption("Run a backtest on the Strategy Backtest page, and the bot can explain your results.")
+            st.caption("Run a backtest on the Pairs Trading or Trend Backtest page, "
+                       "and the bot can explain your results.")
         if st.button("Clear chat", icon=":material/delete:"):
             st.session_state.messages = []
             st.rerun()
 
     page_header("💬", "Ask the Soros Bot",
-                "Answers are generated from our Soros and strategy QA data using "
+                "Answers are generated from our Soros, pairs trading and strategy QA data using "
                 "Retrieval-Augmented Generation (MiniLM + FAISS + Groq LLM).")
 
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
-    # A question sent from the backtest page ("Ask the bot about these results")
+    # A question sent from another page ("Ask the bot about these results")
     pending = st.session_state.pop("pending_question", None)
 
     # Welcome message and example questions, shown before the first question
@@ -352,12 +364,16 @@ def chatbot_page():
         with st.chat_message("assistant", avatar=BOT_AVATAR):
             st.markdown(
                 "Hi! I'm the **Soros Trader Bot**. Ask me about George Soros's life, his theory "
-                "of reflexivity, how he timed trades and managed risk, or how our Soros-style "
-                "backtest strategy works. Here are a few ideas to start:"
+                "of reflexivity, how he timed trades and managed risk, how pairs trading and "
+                "cointegration work, or what your own backtest results mean. A few ideas to start:"
             )
         clicked = question_buttons(EXAMPLE_QUESTIONS, "example")
-        if results and use_results:
-            st.markdown(f'<div class="bt-note">About your latest backtest: <b>{results_label(results)}</b></div>',
+        if use_results and pairs_label:
+            st.markdown(f'<div class="bt-note">About your pairs trade: <b>{pairs_label[7:]}</b></div>',
+                        unsafe_allow_html=True)
+            clicked = question_buttons(PAIRS_RESULT_QUESTIONS, "pairs_results") or clicked
+        if use_results and trend_label:
+            st.markdown(f'<div class="bt-note">About your trend backtest: <b>{trend_label[7:]}</b></div>',
                         unsafe_allow_html=True)
             clicked = question_buttons(RESULT_QUESTIONS, "results") or clicked
 
@@ -369,14 +385,23 @@ def chatbot_page():
             if show_sources and msg.get("sources"):
                 render_sources(msg["sources"], msg.get("used_backtest"))
 
-    question = st.chat_input("Ask about Soros, the strategy, or your backtest results...") or clicked or pending
+    question = st.chat_input("Ask about Soros, pairs trading, or your backtest results...") or clicked or pending
     if not question:
         return
 
     # Earlier messages (text only) so follow-up questions make sense
     history = [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages]
-    summary = backtest_summary(results) if use_results else None
-    used_backtest = results_label(results) if summary else None
+
+    # Results the bot may use, each clearly labelled
+    summary_parts, used_labels = [], []
+    if use_results and pairs_result is not None:
+        summary_parts.append("PAIRS TRADING BACKTEST (Pairs Trading page):\n" + pairs_summary(pairs_result))
+        used_labels.append(pairs_label)
+    if use_results and trend_results:
+        summary_parts.append("TREND-FOLLOWING BACKTEST (Trend Backtest page):\n" + backtest_summary(trend_results))
+        used_labels.append(trend_label)
+    summary = "\n\n".join(summary_parts) or None
+    used_backtest = " and ".join(used_labels) or None
 
     st.session_state.messages.append({"role": "user", "content": question})
     with st.chat_message("user", avatar=USER_AVATAR):
@@ -404,7 +429,6 @@ def chatbot_page():
         "sources": sources, "used_backtest": used_backtest,
     })
     st.rerun()  # redraw so the example buttons disappear after the first question
-
 
 # =====================================================================
 # Page: Strategy backtest
@@ -814,11 +838,14 @@ def backtest_page():
 # =====================================================================
 # Navigation (top bar)
 # =====================================================================
+import pairs_page as pairs_module  # noqa: E402  (the Pairs Trading page lives in its own file)
 from eval_page import evaluation_page  # noqa: E402  (the Evaluation page lives in its own file)
 
 home = st.Page(home_page, title="Home", icon=":material/home:", default=True)
 chat_page = st.Page(chatbot_page, title="Ask Soros Bot", icon=":material/forum:")
-backtest_pg = st.Page(backtest_page, title="Strategy Backtest", icon=":material/candlestick_chart:")
+pairs_pg = st.Page(pairs_module.pairs_page, title="Pairs Trading", icon=":material/compare_arrows:")
+backtest_pg = st.Page(backtest_page, title="Trend Backtest", icon=":material/candlestick_chart:")
 eval_pg = st.Page(evaluation_page, title="Evaluation", icon=":material/analytics:")
+pairs_module.CHAT_PAGE = chat_page  # lets the Pairs Trading page open the chat
 
-st.navigation([home, chat_page, backtest_pg, eval_pg], position="top").run()
+st.navigation([home, chat_page, pairs_pg, backtest_pg, eval_pg], position="top").run()

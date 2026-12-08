@@ -4,12 +4,13 @@ Usage:  python check_setup.py
 import os
 import sys
 
+os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
+
 print(f"Python version: {sys.version.split()[0]}\n")
 
 # 1. Packages
 try:
-    import streamlit, pandas, groq, dotenv, sentence_transformers, faiss, yfinance, plotly  # noqa
-    import langchain_community, langchain_huggingface, langchain_core  # noqa
+    import streamlit, pandas, groq, dotenv, sentence_transformers, faiss, yfinance, plotly, statsmodels  # noqa
     print("✅ 1/5 All packages imported")
 except ImportError as e:
     sys.exit(f"❌ 1/5 Missing package: {e.name}. Run: pip install -r requirements.txt")

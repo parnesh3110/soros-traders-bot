@@ -1,8 +1,8 @@
 # Soros Trader Bot
 
-A GenAI trading assistant: a RAG chatbot that answers questions about George Soros and our Soros-style strategy (Part I), plus a strategy backtest on NVIDIA or any stocks you choose (Part II). The bot can also explain your own backtest results.
+A GenAI trading assistant: a RAG chatbot that answers questions about George Soros, pairs trading and our strategies (Part I), plus two backtests (Part II): the course's **pairs trading model** with an optional cointegration test on any pair you choose, and a **Soros-style trend-following strategy** on NVIDIA or any stocks you choose. The bot can also explain your own backtest results.
 
-**Stack:** Streamlit · sentence-transformers (`paraphrase-MiniLM-L6-v2`) · FAISS · Groq (`openai/gpt-oss-20b`) · yfinance · Plotly
+**Stack:** Streamlit · sentence-transformers (`paraphrase-MiniLM-L6-v2`) · FAISS · Groq (`openai/gpt-oss-20b`) · yfinance · statsmodels · Plotly
 
 ---
 
@@ -10,7 +10,7 @@ A GenAI trading assistant: a RAG chatbot that answers questions about George Sor
 
 | Requirement  | Version / notes                                                                       |
 | ------------ | ------------------------------------------------------------------------------------- |
-| Python       | **3.12** (tested on 3.12.15). Avoid 3.13+ and Apple's built-in 3.9                    |
+| Python       | **3.12** (tested on 3.12.15; 3.11.8 also works). Avoid 3.13+ and Apple's built-in 3.9 |
 | Git          | Any recent version                                                                    |
 | Groq API key | Free at [console.groq.com](https://console.groq.com) → API Keys                       |
 | Internet     | Needed for the Groq API, the first embedding-model download (~90 MB) and stock prices |
@@ -28,6 +28,7 @@ Tested package versions:
 | faiss-cpu             | 1.16.0  |
 | yfinance              | 1.8.0   |
 | plotly                | 7.2.0   |
+| statsmodels           | 0.15.0  |
 
 ---
 
@@ -64,7 +65,7 @@ pip install -r requirements.txt
 To install the exact tested versions instead:
 
 ```bash
-pip install streamlit==1.68.0 pandas==3.1.2 groq==1.7.0 python-dotenv==1.2.4 sentence-transformers==6.3.0 faiss-cpu==1.16.0 yfinance==1.8.0 plotly==7.2.0
+pip install streamlit==1.68.0 pandas==3.1.2 groq==1.7.0 python-dotenv==1.2.4 sentence-transformers==6.3.0 faiss-cpu==1.16.0 yfinance==1.8.0 plotly==7.2.0 statsmodels==0.15.0
 ```
 
 **4. Add your Groq key**
@@ -93,8 +94,9 @@ All 5 lines should show ✅.
 | What                     | Command                                            | Notes                                                                  |
 | ------------------------ | -------------------------------------------------- | ---------------------------------------------------------------------- |
 | **The app**              | `streamlit run app.py`                             | Opens at http://localhost:8501. Stop with Ctrl+C                       |
-| Test the chatbot backend | `python rag.py`                                    | Builds the FAISS index on first run (~645 QA pairs)                    |
-| Test the backtest        | `python backtest.py`                               | NVDA, 2015 to today                                                    |
+| Test the chatbot backend | `python rag.py`                                    | Builds the FAISS index on first run (~680 QA pairs)                    |
+| Test the pairs model     | `python pairs.py`                                  | Reproduces the course notebook's gold / oil / bitcoin results          |
+| Test the trend backtest  | `python backtest.py`                               | NVDA, 2015 to today                                                    |
 | Evaluate the chatbot     | `python evaluate.py`                               | ~10–15 min, ~120 Groq calls. Results show on the app's Evaluation page |
 | Quick evaluation         | `python evaluate.py --per-topic 2 --skip-baseline` | Fewer API calls                                                        |
 
@@ -105,15 +107,19 @@ After editing `rag.py` or `.streamlit/config.toml`, restart Streamlit. After edi
 ## Project structure
 
 ```
-├── app.py                  # Streamlit UI: Home, Ask Soros Bot, Strategy Backtest
+├── app.py                  # Streamlit UI: Home, Ask Soros Bot, Trend Backtest (and page navigation)
+├── pairs_page.py           # Pairs Trading page: backtest a pair, find cointegrated pairs
 ├── eval_page.py            # Evaluation page
 ├── rag.py                  # RAG pipeline: clean data, embed, FAISS search, Groq answer
-├── backtest.py             # Strategy simulation and metrics
+├── pairs.py                # Cointegration test + the course notebook's pairs trading model
+├── pairs_universe.py       # Suggested pairs by sector (course notebook + hedge-fund pairs list)
+├── backtest.py             # Trend-following strategy simulation and metrics
 ├── evaluate.py             # Automated chatbot tests
 ├── check_setup.py          # Environment check
 ├── data/
 │   ├── Soros_Combined_QA.csv   # Soros QA dataset (619 rows, 6 topics)
-│   └── Strategy_QA.csv         # 28 QA pairs explaining the strategy
+│   ├── Strategy_QA.csv         # 28 QA pairs explaining the trend strategy
+│   └── Pairs_QA.csv            # 33 QA pairs explaining pairs trading and cointegration
 ├── evaluation/             # Saved evaluation results (created by evaluate.py)
 ├── .streamlit/config.toml  # Theme
 ├── requirements.txt
@@ -136,6 +142,7 @@ After editing `rag.py` or `.streamlit/config.toml`, restart Streamlit. After edi
 | Groq model error                           | Model retired: update `GROQ_MODEL` in `.env`                            |
 | Backtest says "No price data found"        | Check the ticker, or wait a minute and retry (Yahoo Finance rate limit) |
 | Bot says it doesn't know something obvious | Set the sidebar **Topic filter** to "All topics"                        |
+| `401 Client Error` / `token is expired` when loading the embedding model | An old Hugging Face login is saved on your computer. The app already ignores it; if another script fails, run `hf auth logout` |
 
 ---
 

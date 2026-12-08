@@ -13,6 +13,7 @@ import os
 import json
 
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
 
 import faiss
 import numpy as np

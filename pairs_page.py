@@ -5,6 +5,8 @@ pairs_page.py - The Pairs Trading page (Part II, team-specific requirements).
                             see the spread with thresholds and the profit and loss.
   Tab 2 "Find cointegrated pairs": test a sector from the suggested list, or your own
                             group of assets (like the notebook's gold / oil / bitcoin test).
+  Tab 3 "Test any two assets": pick any two assets from any sectors (or type any ticker)
+                            and run the cointegration test on just that pair.
 Uses pairs.py (the course notebook's model) and pairs_universe.py (suggested pairs).
 """
 from datetime import date
@@ -15,7 +17,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import pairs
-from pairs_universe import EXCLUDED, NOTEBOOK_LABEL, SECTORS, SOURCE_URL, pair_label, pairs_in
+from pairs_universe import EXCLUDED, NOTEBOOK_LABEL, PAIRS, SECTORS, SOURCE_URL, pair_label, pairs_in
 
 GOLD, BLUE, GREEN, RED, MUTED = "#D4A84B", "#5B8DEF", "#22C55E", "#EF4444", "#94A3B8"
 
@@ -89,6 +91,16 @@ def cached_group(tickers, start, end):
     table.insert(0, "Pair", table["Asset 1"] + " vs " + table["Asset 2"])
     table["Note"] = ""
     return table
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def cached_two(asset1, asset2, start, end):
+    """Cointegration test for one pair of any two assets (asset1 first, as in the notebook)."""
+    prices = pairs.get_prices([asset1, asset2], start, end)
+    result = pairs.cointegration_test(prices[asset1], prices[asset2])
+    reverse = pairs.cointegration_test(prices[asset2], prices[asset1])
+    return {"prices": prices, "coint": result, "reverse": reverse,
+            "correlation": float(prices[asset1].corr(prices[asset2]))}
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -493,6 +505,85 @@ def group_tab():
 
 
 # =====================================================================
+# Tab 3: test any two assets
+# =====================================================================
+def asset_universe():
+    """Every ticker in the suggested list, from all sectors: {ticker: "Name (TICKER) · Sector"}."""
+    names = {}
+    for p in PAIRS:
+        sector = "Commodities & crypto" if p["sector"] == NOTEBOOK_LABEL else p["sector"]
+        for t, n in [(p["x"], p["x_name"]), (p["y"], p["y_name"])]:
+            names.setdefault(t, f"{n} ({t}) · {sector}")
+    return dict(sorted(names.items(), key=lambda kv: kv[1]))
+
+
+def two_assets_tab():
+    st.markdown("Pick **any two assets from any sectors**, or type any Yahoo Finance ticker, and test "
+                "whether they are cointegrated (Engle-Granger test, p-value below **0.05**).")
+    universe = asset_universe()
+    options = list(universe)
+
+    c1, c2 = st.columns(2)
+    a1 = c1.selectbox("Asset 1", options, index=options.index("XOM"), key="two_a1",
+                      format_func=lambda t: universe.get(t, t), accept_new_options=True,
+                      help="Choose from the list or type any ticker, e.g. SPY, ETH-USD or SI=F.")
+    a2 = c2.selectbox("Asset 2", options, index=options.index("CL=F"), key="two_a2",
+                      format_func=lambda t: universe.get(t, t), accept_new_options=True)
+    c3, c4 = st.columns(2)
+    start = c3.date_input("Start date", value=date(2025, 1, 1), key="two_start",
+                          min_value=date(2000, 1, 1), max_value=date.today())
+    end = c4.date_input("End date", value=date(2025, 12, 31), key="two_end",
+                        min_value=date(2000, 1, 1), max_value=date.today())
+
+    if st.button("Run cointegration test", type="primary", icon=":material/science:", key="two_run"):
+        a1, a2 = (a1 or "").strip().upper(), (a2 or "").strip().upper()
+        if not a1 or not a2 or a1 == a2:
+            st.warning("Pick two different assets.")
+            return
+        if start >= end:
+            st.warning("The start date must be before the end date.")
+            return
+        with st.spinner(f"Downloading {a1} and {a2} and running the test..."):
+            try:
+                st.session_state.two_result = {"a1": a1, "a2": a2, "start": start, "end": end,
+                                               **cached_two(a1, a2, str(start), str(end))}
+            except Exception as e:
+                st.session_state.pop("two_result", None)
+                st.error(f"Could not run the test: {e}")
+                return
+
+    res = st.session_state.get("two_result")
+    if res is None:
+        return
+
+    a1, a2, c, r = res["a1"], res["a2"], res["coint"], res["reverse"]
+    prices = res["prices"]
+    st.subheader(f"{universe.get(a1, a1)}  vs  {universe.get(a2, a2)}")
+    st.caption(f"{prices.index[0].date()} to {prices.index[-1].date()} · {len(prices)} shared trading days")
+    render_cointegration(c)
+    stats_row([
+        stat(f"{c['test_statistic']:.3f}", "Test statistic"),
+        stat(f"{c['p_value']:.4f}", "p-value (cointegrated if < 0.05)", GREEN if c["cointegrated"] else RED),
+        stat(f"{c['critical_1%']:.3f}", "1% critical value"),
+        stat(f"{c['critical_5%']:.3f}", "5% critical value"),
+        stat(f"{c['critical_10%']:.3f}", "10% critical value"),
+    ])
+    st.caption(
+        f"How to read it: compare the test statistic with a critical value (more negative = stronger "
+        f"evidence), and the p-value with 0.05. Price correlation {res['correlation']:.2f}, shown for "
+        f"reference only: correlated prices are not necessarily cointegrated. "
+        f"The Engle-Granger test depends on the order of the assets; tested the other way round "
+        f"({a2} first) the p-value is {r['p_value']:.4f} "
+        f"({'cointegrated' if r['cointegrated'] else 'not cointegrated'})."
+    )
+    st.plotly_chart(prices_chart({"data": prices, "asset_x": a1, "asset_y": a2}), key="two_prices")
+    st.button("Backtest this pair", icon=":material/arrow_back:", key="two_send",
+              on_click=send_to_backtest, args=(a1, a2),
+              help=f"Fills in X = {a1} and Y = {a2} on the 'Backtest a pair' tab. "
+                   "Then click Run pairs backtest.")
+
+
+# =====================================================================
 # The page
 # =====================================================================
 def pairs_page():
@@ -522,8 +613,10 @@ def pairs_page():
             "the notebook calls an approximate PnL. Educational simulation, not financial advice."
         )
 
-    tab1, tab2 = st.tabs(["Backtest a pair", "Find cointegrated pairs"])
+    tab1, tab2, tab3 = st.tabs(["Backtest a pair", "Find cointegrated pairs", "Test any two assets"])
     with tab1:
         backtest_tab()
     with tab2:
         group_tab()
+    with tab3:
+        two_assets_tab()

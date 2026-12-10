@@ -354,8 +354,7 @@ def chat_sidebar(pairs_label, trend_label):
                 use_results = False
                 st.caption("Run a backtest on the Pairs Trading or Trend Backtest page, "
                            "and the bot can explain your results.")
-        theme.html('<div class="sb-note">Chats are saved for this browser address. '
-                   'Anyone with the full link can open them.</div>')
+        theme.html('<div class="sb-note">Chats are saved in this browser.</div>')
     return topic, show_sources, use_results
 
 
@@ -891,6 +890,6 @@ chat_page = st.Page(chatbot_page, title="Ask the Bot", url_path="ask")
 pairs_pg = st.Page(pairs_module.pairs_page, title="Pairs Trading", url_path="pairs")
 backtest_pg = st.Page(backtest_page, title="Trend Backtest", url_path="trend")
 pairs_module.CHAT_PAGE = chat_page  # lets the Pairs Trading page open the chat
-chat_history.user_id()  # keeps this browser's chat-history id in the address on every page
+chat_history.user_id()  # this browser's chat-history id, kept in a cookie
 
 st.navigation([home, chat_page, pairs_pg, backtest_pg], position="top").run()

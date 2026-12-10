@@ -266,6 +266,7 @@ CSS = """
 [class*="st-key-hist_active_"] [data-testid="stPopover"] button { opacity: 1; }
 .sb-spacer { height: 1.4rem; }
 [data-testid="stSidebar"] [data-testid="stExpander"] details { border-radius: .7rem; }
+.st-key-uid_cookie { display: none; }  /* the hidden script that stores the chat-history id */
 .sb-note { font-size: .72rem; line-height: 1.5; color: var(--muted); margin: .9rem .3rem 0; }
 /* Welcome screen */
 .chat-hello { text-align: center; margin: 12vh auto 2.2rem; max-width: 36rem; }

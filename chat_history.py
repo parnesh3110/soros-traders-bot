@@ -1,9 +1,12 @@
 """
 chat_history.py - Saves the Ask the Bot conversations, so the left pane can list them.
 
-Each browser gets a random id, kept in the page address (?u=...). Its chats are saved in
-chat_history/<id>.json, so they survive a page refresh and a restart of the app.
-Anyone with the full address can open those chats, so don't share the address.
+Each browser gets a random id, kept in a cookie (soros_bot_uid, for one year). Its chats are
+saved in chat_history/<id>.json, so they survive a page refresh and a restart of the app.
+The cookie works on Streamlit Community Cloud too, where the app runs inside a frame and the
+page address is not reliable. Older links with ?u=<id> still open that id's chats.
+
+Note: on Streamlit Community Cloud the files are deleted when the app restarts or redeploys.
 """
 import json
 import os
@@ -14,18 +17,40 @@ from datetime import datetime, timedelta
 import streamlit as st
 
 HISTORY_DIR = "chat_history"
+COOKIE = "soros_bot_uid"
+COOKIE_DAYS = 365
 _VALID_ID = re.compile(r"[0-9a-f]{32}")
 
 
+def _valid(value):
+    return bool(value) and bool(_VALID_ID.fullmatch(value))
+
+
 def user_id():
-    """This browser's id: from the address if present, else a new one, which is put in the address."""
-    uid = st.query_params.get("u")
-    if not (uid and _VALID_ID.fullmatch(uid)):
-        uid = st.session_state.get("chat_uid") or uuid.uuid4().hex
-    st.session_state.chat_uid = uid
-    if st.query_params.get("u") != uid:
-        st.query_params["u"] = uid
+    """This browser's id. Found once per session: from an old ?u= link, else the cookie, else new."""
+    uid = st.session_state.get("chat_uid")
+    if not uid:
+        from_link = st.query_params.get("u")
+        from_cookie = st.context.cookies.get(COOKIE)
+        uid = next((v for v in (from_link, from_cookie) if _valid(v)), None) or uuid.uuid4().hex
+        st.session_state.chat_uid = uid
+    if "u" in st.query_params:
+        del st.query_params["u"]  # the id lives in the cookie now, not in the address
+    # Written on every run, not only when missing: if this hidden element appeared on one run and not
+    # the next, the page would shift and Streamlit would rebuild it (tabs would jump back to the first).
+    # Writing it again also keeps the cookie from expiring.
+    with st.container(key="uid_cookie"):
+        _write_cookie(uid)
     return uid
+
+
+def _write_cookie(uid):
+    """Store the id in this browser (a tiny hidden script; Streamlit has no cookie-setting API)."""
+    st.html(
+        "<script>document.cookie = '" + COOKIE + "=" + uid + "; max-age=" + str(COOKIE_DAYS * 86400)
+        + "; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');</script>",
+        unsafe_allow_javascript=True,
+    )
 
 
 def _path(uid):

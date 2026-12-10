@@ -15,3 +15,6 @@ faiss_index/
 .vscode/
 .DS_Store
 .ipynb_checkpoints/
+
+# Saved chats (one file per browser, may contain personal questions)
+chat_history/

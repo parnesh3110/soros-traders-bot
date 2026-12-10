@@ -1,7 +1,7 @@
 """
 theme.py - The app's look in one place: colors, custom CSS, page headers, labels,
-stat rows, question chips, the footer and the shared chart layout. Used by app.py,
-pairs_page.py and eval_page.py.
+stat rows, question chips, the footer and the shared chart layout. Used by app.py
+and pairs_page.py.
 
 The style is quiet and editorial: a near-black page, warm ivory text, one muted gold
 accent, a serif for headlines (Instrument Serif), Inter for body text, small monospace
@@ -202,43 +202,131 @@ CSS = """
 [class*="st-key-chips_"] button { border-radius: 999px; min-height: 0; padding: .35rem .95rem; }
 [class*="st-key-chips_"] button p { font-size: .86rem; }
 
-/* ----- Ask page: a centered reading column, no sidebar, no avatars ----- */
+/* ----- Ask page: a chat like Claude's. A centered column, your messages as bubbles on the
+   right, the bot's answers as plain text with a small gold mark, a rounded input. ----- */
 [data-testid="stMainBlockContainer"]:has(.chat-page),
-.stApp:has(.chat-page) [data-testid="stBottomBlockContainer"] { max-width: 56rem; }
-.stApp:has(.chat-page) [data-testid="stBottomBlockContainer"] { padding-bottom: 2rem; }
-.st-key-chat_tools { margin: -.6rem 0 .8rem; }
-.st-key-chat_tools > div:first-child { flex: 1; }
-.chat-status { margin: 0; }
-.chat-intro { font-size: 1.1rem; line-height: 1.7; color: #C9C4BB; max-width: 42rem; margin: .6rem 0 2.2rem; }
-[class*="st-key-suggest_"] { border-top: 1px solid var(--line); margin-bottom: 1.4rem; }
-[class*="st-key-suggest_"] button { border-bottom: 1px solid var(--line) !important; border-radius: 0;
-  padding: 1rem .2rem; transition: color .5s var(--ease), padding .5s var(--ease); }
-[class*="st-key-suggest_"] button > div, [class*="st-key-suggest_"] button > div > span { width: 100%;
+.stApp:has(.chat-page) [data-testid="stBottomBlockContainer"] { max-width: 50rem; }
+.stApp:has(.chat-page) [data-testid="stBottomBlockContainer"] { padding-bottom: 1rem; }
+.stApp:has(.chat-page) [data-testid="stBottomBlockContainer"]::after {
+  content: "The Soros Bot answers from our dataset and can make mistakes. Educational, not financial advice.";
+  display: block; text-align: center; font-size: .72rem; color: var(--muted); margin-top: .7rem; }
+/* Top bar: this chat's title, and what the bot is using */
+.st-key-chat_tools { margin: -1.6rem 0 .6rem; padding: .3rem 0 1rem; border-bottom: 1px solid var(--line);
   justify-content: space-between; }
-[class*="st-key-suggest_"] button p { font-family: var(--display); font-size: 1.45rem; text-align: left; }
-[class*="st-key-suggest_"] button:hover { padding-left: .6rem; color: var(--gold); }
-[data-testid="stChatMessageAvatarCustom"] { display: none; }
-[data-testid="stChatMessage"] { background: transparent; padding: 1.4rem 0 1.2rem; border-top: 1px solid var(--line);
-  gap: 0; animation: rise .9s var(--ease) both; }
-.who { font-family: var(--mono); font-size: .68rem; letter-spacing: .14em; text-transform: uppercase;
-  color: var(--muted); margin-bottom: .55rem; }
-.who.assistant { color: var(--gold); }
-[data-testid="stChatMessage"]:has(.who.user) [data-testid="stMarkdownContainer"] p { font-family: var(--display);
-  font-size: 1.7rem; color: var(--text); line-height: 1.25; }
+.chat-title { font-size: .95rem; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; max-width: 30rem; }
+.chat-status { margin: 0; white-space: nowrap; }
+/* Regenerate, under the last answer */
+.st-key-regen { margin-top: -.4rem; }
+.st-key-regen button p { font-size: .8rem; color: var(--muted); }
+.st-key-regen button:hover p { color: var(--gold); }
+
+/* ----- Left pane: new chat, search, chat history, settings ----- */
+/* The top navigation bar keeps its full width; the pane sits below it, not beside it */
+.stApp:has(.chat-page) [data-testid="stHeader"] { position: fixed; left: 0; right: 0; width: auto; }
+[data-testid="stSidebar"] { border-right: 1px solid var(--line); min-width: 17rem; max-width: 17rem;
+  margin-top: 60px; height: calc(100dvh - 60px) !important; }
+[data-testid="stSidebarContent"] { height: 100%; }
+/* When the pane is closed, its open button sits below the bar, not inside it */
+.stApp:has(.chat-page) [data-testid="stExpandSidebarButton"] { position: fixed; top: 74px; left: 18px; z-index: 999992;
+  background: var(--surface); border: 1px solid var(--line); border-radius: .5rem; }
+.stApp:has(.chat-page) [data-testid="stToolbar"] div:has(+ [data-testid="stTopNav"]) { width: 0; min-width: 0;
+  padding: 0; margin: 0; }
+[data-testid="stSidebarHeader"] { height: 2.6rem; padding-top: .5rem; padding-bottom: 0; }
+[data-testid="stSidebarUserContent"] { padding-top: 0; }
+.sb-brand { font-family: var(--display); font-size: 1.45rem; color: var(--text); margin: 0 0 .9rem .2rem; }
+.sb-brand span { color: var(--gold); font-size: 1.05rem; margin-right: .25rem; }
+.st-key-sb_new button { justify-content: flex-start; background: var(--surface); border: 1px solid var(--line);
+  border-radius: .7rem; padding: .5rem .8rem; }
+.st-key-sb_new button:hover { border-color: var(--gold); }
+.st-key-sb_search input { font-size: .88rem; }
+.sb-group { font-family: var(--mono); font-size: .62rem; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--muted); margin: 1.1rem 0 .15rem .5rem; }
+.sb-empty { font-size: .84rem; color: var(--muted); margin: 1.2rem .5rem; }
+[data-testid="stSidebar"] [data-testid="stElementContainer"]:has(.sb-group) + div { margin-top: 0; }
+/* One row per chat: the title, and a "..." menu that shows on hover */
+[class*="st-key-hist_"] { border-radius: .55rem; padding: 0 .15rem 0 .45rem; margin: -.35rem 0;
+  transition: background .2s; }
+[class*="st-key-hist_"]:hover { background: var(--surface); }
+[class*="st-key-hist_active_"] { background: #1D1B18 !important; }
+[class*="st-key-hist_"] [data-testid="stElementContainer"]:first-child { flex: 1; min-width: 0; }
+[class*="st-key-hist_"] button[data-testid="stBaseButton-tertiary"] { justify-content: flex-start;
+  min-height: 2.1rem; width: 100%; }
+[class*="st-key-hist_"] button[data-testid="stBaseButton-tertiary"] > div,
+[class*="st-key-hist_"] button[data-testid="stBaseButton-tertiary"] [data-testid="stMarkdownContainer"] { min-width: 0; width: 100%; }
+[class*="st-key-hist_"] button[data-testid="stBaseButton-tertiary"] > div { justify-content: flex-start; }
+[class*="st-key-hist_"] button[data-testid="stBaseButton-tertiary"] p { width: 100%; font-size: .87rem; color: #CFCAC1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+[class*="st-key-hist_active_"] button[data-testid="stBaseButton-tertiary"] p { color: var(--text); }
+[class*="st-key-hist_"] [data-testid="stPopover"] button { border: none; background: transparent; min-height: 0;
+  padding: .2rem .35rem; opacity: 0; transition: opacity .2s; }
+[class*="st-key-hist_"] [data-testid="stPopover"] button [data-testid="stIconMaterial"] + div,
+[class*="st-key-hist_"] [data-testid="stPopover"] button svg:last-child { display: none; }
+[class*="st-key-hist_"]:hover [data-testid="stPopover"] button,
+[class*="st-key-hist_active_"] [data-testid="stPopover"] button { opacity: 1; }
+.sb-spacer { height: 1.4rem; }
+[data-testid="stSidebar"] [data-testid="stExpander"] details { border-radius: .7rem; }
+.sb-note { font-size: .72rem; line-height: 1.5; color: var(--muted); margin: .9rem .3rem 0; }
+/* Welcome screen */
+.chat-hello { text-align: center; margin: 12vh auto 2.2rem; max-width: 36rem; }
+.chat-hello .mark { color: var(--gold); font-size: 1.9rem; line-height: 1; margin-bottom: 1rem; }
+.chat-hello h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.2rem, 4vw, 3rem);
+  line-height: 1.1; margin: 0 0 .9rem; padding: 0; }
+.chat-hello p { color: var(--muted); font-size: 1rem; line-height: 1.6; margin: 0; }
+.chat-label { text-align: center; font-family: var(--mono); font-size: .68rem; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--muted); margin: 1.6rem 0 .6rem; }
+.chat-label b { color: var(--gold); font-weight: 500; }
+/* Suggested questions: pills */
+[class*="st-key-suggest_"] { gap: .55rem; max-width: 44rem; margin: 0 auto; }
+[class*="st-key-suggest_"] button { border-radius: 999px; min-height: 0; padding: .5rem 1.05rem;
+  background: var(--surface); border: 1px solid var(--line); transition: border-color .3s; }
+[class*="st-key-suggest_"] button p { font-size: .9rem; color: #CFCAC1; transition: color .3s; }
+[class*="st-key-suggest_"] button:hover { border-color: var(--gold); }
+[class*="st-key-suggest_"] button:hover p { color: var(--gold); }
+/* Messages: no avatars */
+[data-testid^="stChatMessageAvatar"] { display: none; }
+[data-testid="stChatMessage"] { background: transparent; padding: .5rem 0; gap: 0; border: none;
+  animation: rise .6s var(--ease) both; }
+[data-testid="stChatMessageContent"] { min-width: 0; }
+/* The user marker takes no space (it is only there for the :has() rules) */
+[data-testid="stElementContainer"]:has(.who.user) { display: none; }
+/* Your message: a bubble on the right */
+[data-testid="stChatMessage"]:has(.who.user) { justify-content: flex-end; margin-top: 1.4rem; }
+[data-testid="stChatMessage"]:has(.who.user) [data-testid="stChatMessageContent"] { flex: 0 1 auto;
+  width: auto !important; max-width: 80%; margin: 0 0 0 auto !important; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 1.3rem 1.3rem .35rem 1.3rem; padding: .7rem 1.1rem; }
+[data-testid="stChatMessage"]:has(.who.user) [data-testid="stMarkdownContainer"] { margin: 0 !important; }
+[data-testid="stChatMessage"]:has(.who.user) [data-testid="stMarkdownContainer"] p { font-size: 1rem;
+  line-height: 1.6; color: var(--text); margin: 0; }
+/* The bot's answer: plain text under a small gold mark */
+.who.assistant::before { content: "✦"; color: var(--gold); font-size: 1.05rem; line-height: 1;
+  display: block; margin: .2rem 0 .7rem; }
 [data-testid="stChatMessage"]:has(.who.assistant) [data-testid="stMarkdownContainer"] p,
-[data-testid="stChatMessage"]:has(.who.assistant) li { font-size: 1.04rem; line-height: 1.75; color: #D6D1C8; }
-[data-testid="stChatMessage"] [data-testid="stExpander"] { border: none; margin-top: .4rem; }
-[data-testid="stChatMessage"] [data-testid="stExpander"] details { border: none; }
-[data-testid="stChatMessage"] [data-testid="stExpander"] summary { padding-left: 0; background: transparent !important; }
+[data-testid="stChatMessage"]:has(.who.assistant) li { font-size: 1.02rem; line-height: 1.75; color: #D6D1C8; }
+/* Sources: a small pill under the answer that opens into a card */
+[data-testid="stChatMessage"] [data-testid="stExpander"] { border: none; margin-top: .5rem; width: fit-content; }
+[data-testid="stChatMessage"] [data-testid="stExpander"]:has(details[open]) { width: 100%; }
+[data-testid="stChatMessage"] [data-testid="stElementContainer"]:has([data-testid="stExpander"]) { width: auto !important; }
+[data-testid="stChatMessage"] [data-testid="stExpander"] details { border: 1px solid var(--line); border-radius: .9rem;
+  background: transparent; }
+[data-testid="stChatMessage"] [data-testid="stExpander"] details:not([open]) { border-radius: 999px; }
+[data-testid="stChatMessage"] [data-testid="stExpander"] summary { padding: .35rem .9rem; background: transparent !important; }
 /* !important: the answer-text rule above would otherwise also size this label */
 [data-testid="stChatMessage"] [data-testid="stExpander"] summary p { font-family: var(--mono) !important;
-  font-size: .7rem !important; letter-spacing: .12em; text-transform: uppercase; color: var(--muted) !important; font-weight: 400; }
+  font-size: .68rem !important; letter-spacing: .1em; text-transform: uppercase; color: var(--muted) !important; font-weight: 400; }
 [data-testid="stChatMessage"] [data-testid="stExpander"] summary:hover p { color: var(--gold) !important; }
 .src { border-top: 1px solid var(--line); padding: .9rem 0; }
+.src:first-child { border-top: none; padding-top: .2rem; }
 .src-meta { font-family: var(--mono); font-size: .66rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .src-meta b { color: var(--gold); font-weight: 500; }
 .src-q { color: var(--text); font-weight: 500; margin: .35rem 0 .25rem; }
 .src-a { color: #A9A49B; font-size: .94rem; line-height: 1.6; }
+/* The input box: rounded, gold outline while typing */
+.stApp:has(.chat-page) [data-testid="stChatInput"] { border-radius: 1.4rem; background: var(--surface);
+  border: 1px solid var(--line); }
+.stApp:has(.chat-page) [data-testid="stChatInput"]:focus-within { border-color: var(--gold); }
+.stApp:has(.chat-page) [data-testid="stChatInput"] > div { background: transparent; border: none; }
+.stApp:has(.chat-page) [data-testid="stChatInput"] textarea { font-size: 1rem; }
 
 /* ----- Footer ----- */
 .foot { border-top: 1px solid var(--line); margin-top: 7rem; padding: 1.4rem 0 2rem; }

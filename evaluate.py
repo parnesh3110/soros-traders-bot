@@ -13,7 +13,7 @@ Three tests:
      the same LLM answers WITHOUT retrieval, to show what RAG adds.
   3. Off-topic questions: the bot should decline questions outside its knowledge.
 
-Results are saved in the evaluation/ folder and shown on the app's Evaluation page.
+Results are saved in the evaluation/ folder (summary.json, results.csv, off_topic.csv).
 """
 import argparse
 import json

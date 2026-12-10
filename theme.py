@@ -111,6 +111,8 @@ CSS = """
 @media (max-width: 900px) { .sec, .prose, .flow { grid-template-columns: 1fr; } }
 
 /* ----- Home: Soros photos behind the page, driven by scrolling -----
+   The photo URLs are relative (app/static/..., no leading slash) so they also work when the app
+   is served under a sub-path, as on Streamlit Community Cloud.
    Photo 1 (2012) sits on the right of the hero and dims as the hero scrolls away.
    Photo 2 (LSE, 2002) fades in on the left while the statement section is on screen.
    Browsers without scroll-driven animations get a calm, static version. */
@@ -120,12 +122,12 @@ CSS = """
 .stApp:has(.home-page)::before, .stApp:has(.home-page)::after { content: ""; position: fixed; top: 0; bottom: 0;
   width: 62vw; z-index: 0; pointer-events: none; background-repeat: no-repeat; background-size: cover;
   filter: grayscale(1) contrast(.95) brightness(.62); }
-.stApp:has(.home-page)::before { right: 0; background-image: url("/app/static/soros-festival-2012.jpg");
+.stApp:has(.home-page)::before { right: 0; background-image: url("app/static/soros-festival-2012.jpg");
   background-position: 50% 30%;
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.4) 35%, #000 72%);
           mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.4) 35%, #000 72%);
   animation: photo-a linear both; animation-timeline: --hero; animation-range: exit 0% exit 100%; }
-.stApp:has(.home-page)::after { left: 0; opacity: 0; background-image: url("/app/static/soros-lse-2002.jpg");
+.stApp:has(.home-page)::after { left: 0; opacity: 0; background-image: url("app/static/soros-lse-2002.jpg");
   background-position: 46% 35%;
   -webkit-mask-image: linear-gradient(270deg, transparent 0%, rgba(0,0,0,.4) 35%, #000 72%);
           mask-image: linear-gradient(270deg, transparent 0%, rgba(0,0,0,.4) 35%, #000 72%);
@@ -166,7 +168,7 @@ CSS = """
 .ph .label { margin: 0; }
 .ph:not(.compact) { position: relative; isolation: isolate; }
 .ph:not(.compact)::after { content: ""; position: absolute; z-index: -1; top: -4.5rem; bottom: 0; right: -5rem;
-  width: min(52vw, 780px); background: url("/app/static/soros-lse-2002.jpg") 48% 32% / cover no-repeat;
+  width: min(52vw, 780px); background: url("app/static/soros-lse-2002.jpg") 48% 32% / cover no-repeat;
   filter: grayscale(1) contrast(.95); opacity: .22;
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 65%), linear-gradient(0deg, transparent 0%, #000 50%);
   -webkit-mask-composite: source-in;

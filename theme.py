@@ -1,7 +1,7 @@
 """
 theme.py - The app's look in one place: colors, custom CSS, page headers, labels,
-stat rows, question chips, the footer and the shared chart layout. Used by app.py,
-pairs_page.py and eval_page.py.
+stat rows, question chips, the footer and the shared chart layout. Used by app.py
+and pairs_page.py.
 
 The style is quiet and editorial: a near-black page, warm ivory text, one muted gold
 accent, a serif for headlines (Instrument Serif), Inter for body text, small monospace

@@ -3,12 +3,11 @@ app.py - Streamlit user interface for the Soros Trader Bot.
 Run with:  streamlit run app.py
 
 Pages:
-  Home              - landing page: the idea (reflexivity), the four tools, how they work
+  Home              - landing page: the idea (reflexivity), the three tools, how they work
   01 Ask the Bot    - RAG chatbot over our Soros + strategy QA data (Part I),
                       which can also explain the user's latest backtest results
   02 Pairs Trading  - the course's pairs trading model (pairs_page.py)
   03 Trend Backtest - stock selection + Soros-style strategy backtest (Part II)
-  04 Evaluation     - how well the chatbot works (eval_page.py)
 The look (colors, CSS, headers, chart style) lives in theme.py.
 """
 from datetime import date, timedelta
@@ -195,7 +194,7 @@ def home_page():
     theme.html('<div class="sec"><div class="label"><b>02</b> · The trader</div><h2>A life in six dates</h2></div>'
                f'<div class="life">{years}</div>')
 
-    # ----- 03: the four tools -----
+    # ----- 03: the three tools -----
     theme.html('<div class="sec"><div class="label"><b>03</b> · The project</div><h2>What you can do here</h2></div>')
     tools = [
         ("01", "Ask the bot", "Questions about Soros's life, ideas, timing, risk and psychology, answered from "
@@ -204,8 +203,6 @@ def home_page():
          "pairs model.", pairs_pg),
         ("03", "Trend backtest", "A Soros-style trend-following strategy with a trailing stop-loss, compared "
          "with buy and hold.", backtest_pg),
-        ("04", "Evaluation", "How well the bot retrieves and answers, measured with reworded test questions.",
-         eval_pg),
     ]
     for num, title, text, page in tools:
         with st.container(key=f"tool_{num}"):
@@ -779,14 +776,12 @@ def backtest_page():
 # Navigation (top bar)
 # =====================================================================
 import pairs_page as pairs_module  # noqa: E402  (the Pairs Trading page lives in its own file)
-from eval_page import evaluation_page  # noqa: E402  (the Evaluation page lives in its own file)
 
 # Text-only links (like lenis.dev); url_path gives short, readable addresses
 home = st.Page(home_page, title="Home", default=True)
 chat_page = st.Page(chatbot_page, title="Ask the Bot", url_path="ask")
 pairs_pg = st.Page(pairs_module.pairs_page, title="Pairs Trading", url_path="pairs")
 backtest_pg = st.Page(backtest_page, title="Trend Backtest", url_path="trend")
-eval_pg = st.Page(evaluation_page, title="Evaluation", url_path="evaluation")
 pairs_module.CHAT_PAGE = chat_page  # lets the Pairs Trading page open the chat
 
-st.navigation([home, chat_page, pairs_pg, backtest_pg, eval_pg], position="top").run()
+st.navigation([home, chat_page, pairs_pg, backtest_pg], position="top").run()

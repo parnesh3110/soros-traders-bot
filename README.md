@@ -97,7 +97,7 @@ All 5 lines should show ✅.
 | Test the chatbot backend | `python rag.py`                                    | Builds the FAISS index on first run (~680 QA pairs)                    |
 | Test the pairs model     | `python pairs.py`                                  | Reproduces the course notebook's gold / oil / bitcoin results          |
 | Test the trend backtest  | `python backtest.py`                               | NVDA, 2015 to today                                                    |
-| Evaluate the chatbot     | `python evaluate.py`                               | ~10–15 min, ~120 Groq calls. Results show on the app's Evaluation page |
+| Evaluate the chatbot     | `python evaluate.py`                               | ~10–15 min, ~120 Groq calls. Results are saved in `evaluation/`         |
 | Quick evaluation         | `python evaluate.py --per-topic 2 --skip-baseline` | Fewer API calls                                                        |
 
 After editing `rag.py` or `.streamlit/config.toml`, restart Streamlit. After editing `app.py`, click **Rerun** in the browser.
@@ -110,7 +110,6 @@ After editing `rag.py` or `.streamlit/config.toml`, restart Streamlit. After edi
 ├── app.py                  # Streamlit UI: Home, Ask the Bot, Trend Backtest (and page navigation)
 ├── theme.py                # The look: colors, CSS, page headers, footer, chart style
 ├── pairs_page.py           # Pairs Trading page: backtest a pair, find cointegrated pairs
-├── eval_page.py            # Evaluation page
 ├── rag.py                  # RAG pipeline: clean data, embed, FAISS search, Groq answer
 ├── pairs.py                # Cointegration test + the course notebook's pairs trading model
 ├── pairs_universe.py       # Suggested pairs by sector (course notebook + hedge-fund pairs list)

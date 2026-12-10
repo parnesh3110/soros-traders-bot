@@ -1,11 +1,32 @@
-# Streamlit theme and settings for the Soros Trader Bot
+# Streamlit theme for the Soros Trader Bot.
+# A quiet, editorial look: near-black background, warm ivory text, one muted gold accent,
+# Instrument Serif headlines, Inter body text and IBM Plex Mono labels.
+# The same colors are in theme.py, which holds the custom CSS and chart styling.
 [theme]
 base = "dark"
-primaryColor = "#D4A84B"             # gold accent (buttons, sliders, links)
-backgroundColor = "#0B1220"          # deep navy page background
-secondaryBackgroundColor = "#141C2E" # sidebar, inputs, cards
-textColor = "#E2E8F0"                # soft white text
-font = "sans serif"
+primaryColor = "#C8A96A"             # muted gold accent (buttons, sliders, links)
+backgroundColor = "#0A0A0A"          # near-black page background
+secondaryBackgroundColor = "#121110" # inputs, code blocks, table headers
+textColor = "#ECE8E1"                # warm ivory text
+borderColor = "#262420"              # thin dividers and widget borders
+showWidgetBorder = true
+linkColor = "#C8A96A"
+greenColor = "#7DC49A"
+redColor = "#E07B6E"
+baseRadius = "0.25rem"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap, sans-serif"
+headingFont = "Instrument Serif:https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap, Georgia, serif"
+headingFontWeights = [400, 400, 400, 400, 400, 400]  # Instrument Serif has a single weight
+codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap, monospace"
+chartCategoricalColors = ["#C8A96A", "#ECE8E1", "#7FA6C9", "#C98F6F", "#8F8A82"]
+dataframeHeaderBackgroundColor = "#121110"
+
+[theme.sidebar]
+backgroundColor = "#0A0A0A"
+secondaryBackgroundColor = "#121110"
 
 [client]
 toolbarMode = "minimal"              # hides the developer "Deploy" button
+
+[server]
+enableStaticServing = true           # serves the static/ folder (the Soros photos) at /app/static/

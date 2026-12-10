@@ -229,8 +229,11 @@ CSS = """
 /* ----- Left pane: new chat, search, chat history, settings ----- */
 /* The top navigation bar keeps its full width; the pane sits below it, not beside it */
 .stApp:has(.chat-page) [data-testid="stHeader"] { position: fixed; left: 0; right: 0; width: auto; }
-[data-testid="stSidebar"] { border-right: 1px solid var(--line); min-width: 17rem; max-width: 17rem;
+[data-testid="stSidebar"] { border-right: 1px solid var(--line);
   margin-top: 60px; height: calc(100dvh - 60px) !important; }
+/* Fixed width only while open: when collapsed, Streamlit shrinks the pane to zero so the chat
+   re-centers (a fixed min-width here kept an empty 17rem gap on the left) */
+[data-testid="stSidebar"][data-collapsed="false"] { min-width: 17rem; max-width: 17rem; }
 [data-testid="stSidebarContent"] { height: 100%; }
 /* When the pane is closed, its open button sits below the bar, not inside it */
 .stApp:has(.chat-page) [data-testid="stExpandSidebarButton"] { position: fixed; top: 74px; left: 18px; z-index: 999992;

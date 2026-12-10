@@ -94,7 +94,7 @@ All 5 lines should show ✅.
 | What                     | Command                                            | Notes                                                                  |
 | ------------------------ | -------------------------------------------------- | ---------------------------------------------------------------------- |
 | **The app**              | `streamlit run app.py`                             | Opens at http://localhost:8501. Stop with Ctrl+C                       |
-| Test the chatbot backend | `python rag.py`                                    | Builds the FAISS index on first run (~680 QA pairs)                    |
+| Test the chatbot backend | `python rag.py`                                    | Builds the FAISS index on first run (~5,900 QA pairs)                  |
 | Test the pairs model     | `python pairs.py`                                  | Reproduces the course notebook's gold / oil / bitcoin results          |
 | Test the trend backtest  | `python backtest.py`                               | NVDA, 2015 to today                                                    |
 | Evaluate the chatbot     | `python evaluate.py`                               | ~10–15 min, ~120 Groq calls. Results are saved in `evaluation/`         |
@@ -117,7 +117,7 @@ After editing `rag.py` or `.streamlit/config.toml`, restart Streamlit. After edi
 ├── evaluate.py             # Automated chatbot tests
 ├── check_setup.py          # Environment check
 ├── data/
-│   ├── Soros_Combined_QA.csv   # Soros QA dataset (619 rows, 6 topics)
+│   ├── Soros_Combined_QA.csv   # Soros QA dataset (5,829 rows, 6 topics)
 │   ├── Strategy_QA.csv         # 28 QA pairs explaining the trend strategy
 │   └── Pairs_QA.csv            # 33 QA pairs explaining pairs trading and cointegration
 ├── evaluation/             # Saved evaluation results (created by evaluate.py)

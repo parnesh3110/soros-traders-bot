@@ -16,9 +16,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import pairs
+import theme
 from pairs_universe import EXCLUDED, NOTEBOOK_LABEL, PAIRS, SECTORS, SOURCE_URL, pair_label, pairs_in
-
-GOLD, BLUE, GREEN, RED, MUTED = "#D4A84B", "#5B8DEF", "#22C55E", "#EF4444", "#94A3B8"
+from theme import GOLD, GREEN, MUTED, RED, SECONDARY, TEXT, stat, stats_row
 
 # Set by app.py so the "Ask the Soros Bot" buttons can open the chat page
 CHAT_PAGE = None
@@ -110,24 +110,12 @@ def cached_listed_pairs(pair_list, start, end):
 # =====================================================================
 # Small display helpers
 # =====================================================================
-def stat(number, label, color=None):
-    style = f' style="color:{color}"' if color else ""
-    return f'<div class="stat"><div class="num"{style}>{number}</div><div class="lbl">{label}</div></div>'
-
-
-def stats_row(items):
-    st.markdown('<div class="stats">' + "".join(items) + "</div>", unsafe_allow_html=True)
-
-
 def fmt_pct(v, digits=1):
     return "–" if v is None or pd.isna(v) else f"{v:.{digits}%}"
 
 
 def layout(fig, title, height=430):
-    fig.update_layout(title=title, height=height, hovermode="x unified",
-                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
-                      margin=dict(l=10, r=10, t=70, b=10))
-    return fig
+    return theme.chart_layout(fig, title, height=height)
 
 
 # =====================================================================
@@ -137,7 +125,7 @@ def spread_chart(res):
     """The notebook's first figure: spread, mean and thresholds, plus where trades opened and closed."""
     d, t = res["data"], res["trades"]
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=d.index, y=d["spread"], name="Spread", line=dict(color=BLUE, width=1.6)))
+    fig.add_trace(go.Scatter(x=d.index, y=d["spread"], name="Spread", line=dict(color=TEXT, width=1.4)))
     for value, name, color in [(res["upper_threshold"], "Upper threshold", RED),
                                (res["mean_spread"], "Mean", MUTED),
                                (res["lower_threshold"], "Lower threshold", GREEN)]:
@@ -173,7 +161,7 @@ def prices_chart(res):
     """Both assets rebased to 100, so their paths can be compared."""
     d = res["data"]
     fig = go.Figure()
-    for col, color in [(res["asset_x"], BLUE), (res["asset_y"], GOLD)]:
+    for col, color in [(res["asset_x"], SECONDARY), (res["asset_y"], GOLD)]:
         fig.add_trace(go.Scatter(x=d.index, y=d[col] / d[col].iloc[0] * 100, name=col,
                                  line=dict(color=color, width=1.6)))
     return layout(fig, "Prices rebased to 100 at the start")
@@ -183,7 +171,7 @@ def zscore_chart(res):
     """The spread in standard deviations from its mean, with the entry and exit bands."""
     d, p = res["data"], res["params"]
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=d.index, y=d["z_score"], name="Z-score", line=dict(color=BLUE, width=1.6)))
+    fig.add_trace(go.Scatter(x=d.index, y=d["z_score"], name="Z-score", line=dict(color=TEXT, width=1.4)))
     for value, name, color, dash in [(p["c"], f"+{p['c']} (short spread)", RED, "dash"),
                                      (-p["c"], f"−{p['c']} (long spread)", GREEN, "dash"),
                                      (p["exit_band"], "Exit band", MUTED, "dot"),
@@ -202,9 +190,8 @@ def pvalue_chart(table):
     fig.add_vline(x=0.05, line_dash="dash", line_color=RED,
                   annotation_text="0.05", annotation_position="top")
     fig.update_xaxes(range=[0, 1.1], title="p-value (lower = stronger evidence of cointegration)")
-    fig.update_layout(title="Cointegration p-values: green bars are cointegrated",
-                      height=max(260, 70 * len(t) + 120), margin=dict(l=10, r=10, t=60, b=10))
-    return fig
+    return theme.chart_layout(fig, "Cointegration p-values: green bars are cointegrated",
+                              height=max(260, 70 * len(t) + 120), unified=False)
 
 
 # =====================================================================
@@ -245,7 +232,7 @@ def choose_pair():
                        "The article treats them as candidates that still need a cointegration test.")
 
     if note:
-        st.caption(f"ℹ️ {note}")
+        st.caption(note)
     if st.toggle("Swap X and Y", key="pair_swap",
                  help="The model regresses Y on X, so swapping changes the hedge ratio and the spread."):
         x, y = y, x
@@ -256,14 +243,14 @@ def render_cointegration(coint):
     p = coint["p_value"]
     if coint["cointegrated"]:
         st.markdown(
-            f'<div class="insight">✅ <b>Cointegrated</b> · p-value {p:.4f} &lt; 0.05<br>'
+            f'<div class="insight"><b>Cointegrated</b> · p-value {p:.4f} &lt; 0.05<br>'
             f'Test statistic {coint["test_statistic"]:.3f} vs 5% critical value {coint["critical_5%"]:.3f}. '
             "The spread has a statistical tendency to return to its mean, which is what pairs trading relies on.</div>",
             unsafe_allow_html=True,
         )
     else:
         st.markdown(
-            f'<div class="insight" style="border-left-color:{RED}">❌ <b>Not cointegrated</b> · '
+            f'<div class="insight" style="border-left-color:{RED}"><b style="color:{RED}">Not cointegrated</b> · '
             f'p-value {p:.4f} ≥ 0.05<br>Test statistic {coint["test_statistic"]:.3f} vs 5% critical value '
             f'{coint["critical_5%"]:.3f}. There is no statistical evidence the spread returns to its mean, '
             "so it can keep drifting away and the strategy may lose money.</div>",
@@ -278,7 +265,7 @@ def render_results(res, show_coint):
     if show_coint:
         render_cointegration(res["cointegration"])
 
-    st.markdown("**The model**")
+    theme.label("The model")
     stats_row([
         stat(f"{res['beta']:.4f}", f"Hedge ratio β (Y = α + β·X)"),
         stat(f"{res['r_squared']:.2f}", "R² of the regression"),
@@ -298,7 +285,7 @@ def render_results(res, show_coint):
                    "for these dates.", icon=":material/warning:")
 
     pl = m["Profit / loss ($)"]
-    st.markdown("**Profit and loss**")
+    theme.label("Profit and loss")
     stats_row([
         stat(f"${m['Final value ($)']:,.0f}", f"Final value of ${p['initial_capital']:,.0f}"),
         stat(f"{'+' if pl >= 0 else '−'}${abs(pl):,.0f}", "Profit / loss", GREEN if pl >= 0 else RED),
@@ -330,7 +317,7 @@ def render_results(res, show_coint):
     left, right = st.columns([3, 2])
     with left:
         t = res["trades"]
-        st.markdown(f"**Trades ({len(t)})**")
+        theme.label(f"Trades ({len(t)})")
         if t.empty:
             st.info("No trades: the spread never crossed a threshold with these settings.")
         else:
@@ -345,7 +332,7 @@ def render_results(res, show_coint):
                                file_name=f"pairs_{res['asset_x']}_{res['asset_y']}_trades.csv",
                                mime="text/csv", icon=":material/download:")
     with right:
-        st.markdown("**Last 30 days** (as in the notebook)")
+        theme.label("Last 30 days · as in the notebook")
         last = res["data"][["spread", "position", "strategy_return", "cumulative_pnl"]].tail(30).copy()
         last.index = last.index.date
         st.dataframe(last.style.format({"spread": "{:,.2f}", "strategy_return": "{:.4f}",
@@ -355,16 +342,11 @@ def render_results(res, show_coint):
 def ask_bot_panel(res):
     """Buttons that open the chatbot with a question about these pairs results."""
     st.markdown(
-        f'<div class="bt-note">💬 <b>Ask the Soros Bot about these results</b> · '
+        f'<div class="bt-note"><b>Ask the Soros Bot about these results</b> · '
         f'{res["asset_y"]} vs {res["asset_x"]}, {res["params"]["start"]} to {res["params"]["end"]}</div>',
         unsafe_allow_html=True,
     )
-    clicked = None
-    for row in range(0, len(PAIRS_RESULT_QUESTIONS), 2):
-        cols = st.columns(2)
-        for col, q in zip(cols, PAIRS_RESULT_QUESTIONS[row:row + 2]):
-            if col.button(q, key=f"pairs_ask_{q}", icon=":material/forum:"):
-                clicked = q
+    clicked = theme.chips(PAIRS_RESULT_QUESTIONS, "pairs_ask")
     if clicked:
         st.session_state.pending_question = clicked
         if CHAT_PAGE is not None:
@@ -520,13 +502,9 @@ def asset_universe():
 # The page
 # =====================================================================
 def pairs_page():
-    st.markdown(
-        '<div class="page-header"><div class="ph-icon">⚖️</div>'
-        '<div><h2>Pairs Trading</h2>'
-        '<p>Test whether two assets move together, then backtest a market-neutral strategy '
-        'that trades their spread.</p></div></div>',
-        unsafe_allow_html=True,
-    )
+    theme.page_header("02", "Pairs trading", "Pairs trading",
+                      "Test whether two assets move together, then backtest a market-neutral strategy "
+                      "that trades their spread.")
     with st.expander("How pairs trading works, and where Soros fits in", icon=":material/lightbulb:"):
         st.markdown(
             "- **Hedge ratio:** regress asset Y on asset X. The slope β says how many units of X "
@@ -551,3 +529,4 @@ def pairs_page():
         backtest_tab()
     with tab2:
         group_tab()
+    theme.footer()

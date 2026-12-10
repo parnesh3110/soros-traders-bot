@@ -9,14 +9,12 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import theme
+from theme import GOLD, SECONDARY, stat
+
 SUMMARY_FILE = "evaluation/summary.json"
 RESULTS_FILE = "evaluation/results.csv"
 OFF_TOPIC_FILE = "evaluation/off_topic.csv"
-GOLD, BLUE = "#D4A84B", "#5B8DEF"
-
-
-def stat(number, label):
-    return f'<div class="stat"><div class="num">{number}</div><div class="lbl">{label}</div></div>'
 
 
 def answer_quality_chart(summary):
@@ -25,13 +23,11 @@ def answer_quality_chart(summary):
     if "baseline_avg_correctness" in summary:
         names.append("Without RAG (LLM only)")
         values.append(summary["baseline_avg_correctness"])
-        colors.append(BLUE)
+        colors.append(SECONDARY)
     fig = go.Figure(go.Bar(x=names, y=values, marker_color=colors,
                            text=[f"{v:.2f} / 5" for v in values], textposition="outside"))
     fig.update_yaxes(range=[0, 5.6], title="Average correctness (1 to 5)")
-    fig.update_layout(title="Answer quality: does retrieval help?", height=380,
-                      margin=dict(l=10, r=10, t=60, b=10))
-    return fig
+    return theme.chart_layout(fig, "Answer quality: does retrieval help?", height=380, unified=False)
 
 
 def retrieval_by_topic_chart(summary):
@@ -42,18 +38,12 @@ def retrieval_by_topic_chart(summary):
     fig = go.Figure(go.Bar(x=topics, y=values, marker_color=GOLD,
                            text=[f"{v:.0f}%" for v in values], textposition="outside"))
     fig.update_yaxes(range=[0, 112], ticksuffix="%", title="Found in top 4")
-    fig.update_layout(title="Retrieval accuracy by topic", height=380,
-                      margin=dict(l=10, r=10, t=60, b=10))
-    return fig
+    return theme.chart_layout(fig, "Retrieval accuracy by topic", height=380, unified=False)
 
 
 def evaluation_page():
-    st.markdown(
-        '<div class="page-header"><div class="ph-icon">🧪</div>'
-        '<div><h2>How well does the bot work?</h2>'
-        '<p>Automatic tests of retrieval, answer quality and off-topic handling.</p></div></div>',
-        unsafe_allow_html=True,
-    )
+    theme.page_header("04", "Evaluation", "How well does the bot work?",
+                      "Automatic tests of retrieval, answer quality and off-topic handling.")
 
     if not os.path.exists(SUMMARY_FILE):
         st.info("No evaluation results yet. In the terminal, run `python evaluate.py`, "
@@ -69,16 +59,13 @@ def evaluation_page():
         f"Last run {s['run_at']} · {s['n_questions']} test questions + {s['n_off_topic']} off-topic · "
         f"LLM: {s['llm_model']} · Embeddings: {s['embedding_model']}"
     )
-    st.markdown(
-        '<div class="stats">'
-        + stat(f"{s['retrieval_hit_at_4']:.0%}", "Right QA pair found in top 4 (Hit@4)")
-        + stat(f"{s['rag_avg_correctness']:.2f} / 5", "Average answer correctness")
-        + stat(f"{s['rag_share_correct']:.0%}", "Answers scored 4 or 5")
-        + stat(f"{s['off_topic_decline_rate']:.0%}", "Off-topic questions declined")
-        + stat(f"{s['rag_avg_seconds']:.1f}s", "Average answer time")
-        + '</div>',
-        unsafe_allow_html=True,
-    )
+    theme.stats_row([
+        stat(f"{s['retrieval_hit_at_4']:.0%}", "Right QA pair found in top 4 (Hit@4)"),
+        stat(f"{s['rag_avg_correctness']:.2f} / 5", "Average answer correctness"),
+        stat(f"{s['rag_share_correct']:.0%}", "Answers scored 4 or 5"),
+        stat(f"{s['off_topic_decline_rate']:.0%}", "Off-topic questions declined"),
+        stat(f"{s['rag_avg_seconds']:.1f}s", "Average answer time"),
+    ])
 
     with st.expander("How we tested", icon=":material/science:"):
         st.markdown(
@@ -123,3 +110,4 @@ def evaluation_page():
     if not off.empty:
         with st.expander("Off-topic tests"):
             st.dataframe(off, hide_index=True)
+    theme.footer()

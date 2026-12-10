@@ -107,7 +107,8 @@ After editing `rag.py` or `.streamlit/config.toml`, restart Streamlit. After edi
 ## Project structure
 
 ```
-├── app.py                  # Streamlit UI: Home, Ask Soros Bot, Trend Backtest (and page navigation)
+├── app.py                  # Streamlit UI: Home, Ask the Bot, Trend Backtest (and page navigation)
+├── theme.py                # The look: colors, CSS, page headers, footer, chart style
 ├── pairs_page.py           # Pairs Trading page: backtest a pair, find cointegrated pairs
 ├── eval_page.py            # Evaluation page
 ├── rag.py                  # RAG pipeline: clean data, embed, FAISS search, Groq answer
@@ -121,7 +122,10 @@ After editing `rag.py` or `.streamlit/config.toml`, restart Streamlit. After edi
 │   ├── Strategy_QA.csv         # 28 QA pairs explaining the trend strategy
 │   └── Pairs_QA.csv            # 33 QA pairs explaining pairs trading and cointegration
 ├── evaluation/             # Saved evaluation results (created by evaluate.py)
-├── .streamlit/config.toml  # Theme
+├── static/                 # Photos of George Soros used by the site (credits in the site footer):
+│   ├── soros-festival-2012.jpg  # Niccolò Caranti, CC BY-SA 3.0, via Wikimedia Commons
+│   └── soros-lse-2002.jpg       # LSE Library, no known copyright restrictions, via Wikimedia Commons
+├── .streamlit/config.toml  # Theme colors and fonts (black, off-white, gold; Anton, Roboto)
 ├── requirements.txt
 ├── .env                    # Your API key (not committed)
 └── .gitignore

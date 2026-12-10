@@ -3,12 +3,16 @@ app.py - Streamlit user interface for the Soros Trader Bot.
 Run with:  streamlit run app.py
 
 Pages:
-  Home              - landing page: what the app does and how it works
-  Ask Soros Bot     - RAG chatbot over our Soros + strategy QA data (Part I),
+  Home              - landing page: the idea (reflexivity), the four tools, how they work
+  01 Ask the Bot    - RAG chatbot over our Soros + strategy QA data (Part I),
                       which can also explain the user's latest backtest results
-  Strategy Backtest - stock selection + Soros-style strategy backtest (Part II)
+  02 Pairs Trading  - the course's pairs trading model (pairs_page.py)
+  03 Trend Backtest - stock selection + Soros-style strategy backtest (Part II)
+  04 Evaluation     - how well the chatbot works (eval_page.py)
+The look (colors, CSS, headers, chart style) lives in theme.py.
 """
 from datetime import date, timedelta
+from html import escape
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -16,16 +20,11 @@ import streamlit as st
 
 import backtest
 import rag
+import theme
+from theme import GOLD, GREEN, MUTED, RED, SECONDARY, SERIES
 
 st.set_page_config(page_title="Soros Trader Bot", page_icon="📈", layout="wide")
-
-# ---------- Colors (match .streamlit/config.toml) ----------
-GOLD = "#D4A84B"
-BLUE = "#5B8DEF"
-GREEN = "#22C55E"
-RED = "#EF4444"
-MUTED = "#94A3B8"
-STOCK_COLORS = [GOLD, BLUE, "#A78BFA", "#2DD4BF"]  # one color per compared stock
+theme.apply()
 
 USER_AVATAR = ":material/person:"
 BOT_AVATAR = ":material/psychology:"
@@ -65,77 +64,6 @@ PRESETS = {
     "Faster signals": {"fast": 20, "slow": 100, "stop": 10},
 }
 SLIDER_DEFAULTS = {"fast_ma": 50, "slow_ma": 200, "stop_pct": 10}
-
-# ---------- Custom styling ----------
-# Note: HTML strings below have no leading spaces on purpose. In st.markdown,
-# indented lines are treated as code blocks and would show up as raw HTML.
-CUSTOM_CSS = """
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-.hero, .card, .stat, .pipe-step, .page-header, .insight, .bt-note, h1, h2, h3 { font-family: 'Inter', sans-serif; }
-[data-testid="stHeaderActionElements"] { display: none; }
-.hero { padding: 2.6rem 2.6rem 2.2rem; border-radius: 20px; margin-bottom: 1.4rem;
-  background: linear-gradient(135deg, #0F1B33 0%, #14294F 60%, #1E3A6B 100%);
-  border: 1px solid rgba(212,168,75,0.25); }
-.hero .eyebrow { color: #D4A84B; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: .8rem; }
-.hero h1 { font-size: 2.8rem; line-height: 1.15; margin: .6rem 0 1rem; color: #F8FAFC !important; font-weight: 800; padding: 0; }
-.hero h1 span { color: #D4A84B !important; }
-.hero p { font-size: 1.1rem; color: #CBD5E1; max-width: 760px; margin: 0; }
-.card { background: #141C2E; border: 1px solid #23304A; border-radius: 16px; padding: 1.4rem; min-height: 175px; }
-.card .icon { font-size: 1.8rem; }
-.card h3 { margin: .4rem 0 .3rem; font-size: 1.15rem; color: #F1F5F9; padding: 0; }
-.card p { color: #94A3B8; font-size: .95rem; margin: 0; }
-.stats { display: flex; gap: 1rem; flex-wrap: wrap; margin: .4rem 0 1.6rem; }
-.stat { flex: 1; min-width: 150px; background: #141C2E; border: 1px solid #23304A; border-radius: 14px; padding: 1rem 1.2rem; }
-.stat .num { font-size: 1.6rem; font-weight: 700; color: #D4A84B; }
-.stat .lbl { color: #94A3B8; font-size: .85rem; }
-.pipeline { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: .3rem 0 1.4rem; }
-.pipe-step { background: #141C2E; border: 1px solid #23304A; border-radius: 12px; padding: .6rem .9rem; font-size: .9rem; color: #E2E8F0; }
-.pipe-step b { color: #D4A84B; display: block; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
-.pipe-arrow { color: #D4A84B; font-weight: 700; }
-.page-header { display: flex; gap: 1rem; align-items: center; margin-bottom: 1.2rem; }
-.page-header .ph-icon { font-size: 1.9rem; background: #141C2E; border: 1px solid #23304A; border-radius: 14px;
-  width: 3.4rem; height: 3.4rem; display: flex; align-items: center; justify-content: center; }
-.page-header h2 { margin: 0; padding: 0; color: #F8FAFC; font-weight: 700; }
-.page-header p { margin: 0; color: #94A3B8; }
-.insight { background: #141C2E; border: 1px solid #23304A; border-left: 4px solid #D4A84B; border-radius: 12px;
-  padding: .9rem 1.1rem; margin-bottom: .8rem; color: #E2E8F0; }
-.insight b { color: #D4A84B; }
-.bt-note { background: rgba(212,168,75,0.08); border: 1px solid rgba(212,168,75,0.35); border-radius: 12px;
-  padding: .7rem 1rem; color: #E2E8F0; font-size: .92rem; margin-bottom: .6rem; }
-.bt-note b { color: #D4A84B; }
-.footer { color: #64748B; font-size: .8rem; text-align: center; margin-top: 2.5rem; }
-.mcard { background: #141C2E; border: 1px solid #23304A; border-radius: 14px; padding: 1rem 1.2rem; margin-bottom: .6rem; }
-.mcard .mlabel { color: #94A3B8; font-size: .88rem; display: flex; align-items: center; gap: .35rem; }
-.mcard .tip { cursor: help; color: #64748B; border: 1px solid #334155; border-radius: 50%; width: 1.05rem; height: 1.05rem;
-  display: inline-flex; align-items: center; justify-content: center; font-size: .68rem; }
-.mcard .mvalue { font-size: 2rem; font-weight: 700; color: #F8FAFC; margin: .15rem 0; font-family: 'Inter', sans-serif; }
-.mcard .mcompare { color: #94A3B8; font-size: .88rem; margin-bottom: .45rem; }
-.badge { display: inline-block; font-size: .78rem; font-weight: 600; padding: .2rem .55rem; border-radius: 999px; }
-.badge.better { background: rgba(34,197,94,0.15); color: #4ADE80; }
-.badge.worse { background: rgba(239,68,68,0.15); color: #F87171; }
-.badge.same { background: rgba(148,163,184,0.15); color: #CBD5E1; }
-[data-testid^="stBaseButton-primary"], [data-testid^="stBaseButton-primary"] p { color: #0B1220 !important; font-weight: 600; }
-</style>
-"""
-st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
-
-
-def page_header(icon, title, subtitle):
-    st.markdown(
-        f'<div class="page-header"><div class="ph-icon">{icon}</div>'
-        f'<div><h2>{title}</h2><p>{subtitle}</p></div></div>',
-        unsafe_allow_html=True,
-    )
-
-
-def footer():
-    st.markdown(
-        '<div class="footer">Educational GenAI project · Answers are grounded in our team\'s '
-        'QA data · Backtests use historical prices · Not financial advice</div>',
-        unsafe_allow_html=True,
-    )
-
 
 # =====================================================================
 # Shared setup
@@ -217,104 +145,124 @@ def backtest_summary(results):
 # =====================================================================
 # Page: Home
 # =====================================================================
+# Six well-documented dates (also covered in our QA dataset)
+LIFE = [
+    ("1930", "Born in Budapest, Hungary."),
+    ("1944", "Survives the Nazi occupation of Budapest under a false identity."),
+    ("1947", "Leaves for London, and later studies at the London School of Economics."),
+    ("1956", "Moves to New York and starts out in arbitrage trading."),
+    ("1970", "Founds Soros Fund Management, later home of the Quantum Fund."),
+    ("1992", "Bets against the pound on Black Wednesday, reportedly making about $1 billion."),
+]
+
+
 def home_page():
-    st.markdown(
-        '<div class="hero">'
-        '<div class="eyebrow">GenAI · Pairs Trading · Final Project</div>'
-        '<h1>Think like George Soros.<br><span>Test his ideas on real markets.</span></h1>'
-        '<p>Ask an AI assistant grounded in our George Soros knowledge base, test whether two assets '
-        'are cointegrated, backtest the course\'s pairs trading model, and let the bot explain '
-        'your results.</p>'
-        '</div>',
-        unsafe_allow_html=True,
+    # ----- Hero over the 2012 photo (the photos are drawn by CSS in theme.py) -----
+    theme.html(
+        '<span class="home-page"></span>'
+        '<section class="hero">'
+        '<div class="label reveal">CSYE 7380 · Final project</div>'
+        '<h1 class="reveal d1">Think like<br><em>George Soros.</em></h1>'
+        f'<p class="reveal d2">An AI assistant built on {n_docs:,} questions and answers about Soros, '
+        "alongside the pairs trading model from our course.</p>"
+        '</section>'
+    )
+    with st.container(key="hero_cta", horizontal=True):
+        st.page_link(chat_page, label="Ask the bot", icon=":material/arrow_forward:")
+        st.page_link(pairs_pg, label="Explore pairs trading", icon=":material/arrow_forward:")
+
+    # ----- 01: the idea behind the project -----
+    theme.html(
+        '<div class="sec"><div class="label"><b>01</b> · Our lens</div><h2>Reflexivity</h2></div>'
+        '<div class="prose"><div></div>'
+        '<p>Soros argued that markets do not simply reflect reality. Investors act on imperfect views, '
+        'and their actions can change the very fundamentals they are trying to price. '
+        '<b>That feedback loop is how booms and busts build.</b></p>'
+        '<p>Our project uses that lens twice. The chatbot explains his ideas from our own dataset, and the '
+        'pairs model tests the opposite assumption: that a spread returns to its mean. Testing for '
+        '<b>cointegration</b> first checks whether that assumption holds.</p>'
+        '</div>'
     )
 
-    st.markdown(
-        '<div class="stats">'
-        f'<div class="stat"><div class="num">{n_docs}</div><div class="lbl">QA pairs in the knowledge base</div></div>'
-        f'<div class="stat"><div class="num">{len(labels)}</div><div class="lbl">Topics, from psychology to pairs trading</div></div>'
-        '<div class="stat"><div class="num">50</div><div class="lbl">Suggested pairs to test, by sector</div></div>'
-        '<div class="stat"><div class="num">p &lt; 0.05</div><div class="lbl">Engle-Granger cointegration check</div></div>'
-        '</div>',
-        unsafe_allow_html=True,
+    # ----- One line on reflexivity: the LSE photo fades in behind it while it is on screen -----
+    theme.html(
+        '<section class="statement"><div class="label">Reflexivity, in one line</div>'
+        "<h2>Prices don't just reflect reality.<br><em>They change it.</em></h2></section>"
     )
 
-    cards = [
-        ("💬", "Ask the Soros Bot",
-         "Chat about Soros's life, reflexivity, risk management, and how pairs trading and "
-         "cointegration work. Every answer shows its sources.", chat_page, "Start chatting"),
-        ("⚖️", "Pairs Trading",
-         "Pick two assets, optionally test for cointegration, and backtest the course's pairs model "
-         "with spread and profit-and-loss charts.", pairs_pg, "Open Pairs Trading"),
-        ("🎓", "Understand your results",
-         "After a backtest, ask the bot why a pair made or lost money, which month was worst, "
-         "and how it connects to Soros's ideas.", chat_page, "Ask about your results"),
+    # ----- 02: a life in six dates -----
+    years = "".join(f'<div class="yr"><b>{y}</b><span>{t}</span></div>' for y, t in LIFE)
+    theme.html('<div class="sec"><div class="label"><b>02</b> · The trader</div><h2>A life in six dates</h2></div>'
+               f'<div class="life">{years}</div>')
+
+    # ----- 03: the four tools -----
+    theme.html('<div class="sec"><div class="label"><b>03</b> · The project</div><h2>What you can do here</h2></div>')
+    tools = [
+        ("01", "Ask the bot", "Questions about Soros's life, ideas, timing, risk and psychology, answered from "
+         "our dataset with sources.", chat_page),
+        ("02", "Pairs trading", "Test whether two assets are cointegrated, then backtest the course notebook's "
+         "pairs model.", pairs_pg),
+        ("03", "Trend backtest", "A Soros-style trend-following strategy with a trailing stop-loss, compared "
+         "with buy and hold.", backtest_pg),
+        ("04", "Evaluation", "How well the bot retrieves and answers, measured with reworded test questions.",
+         eval_pg),
     ]
-    cols = st.columns(3)
-    for col, (icon, title, text, page, link_label) in zip(cols, cards):
-        with col:
-            st.markdown(
-                f'<div class="card"><div class="icon">{icon}</div><h3>{title}</h3><p>{text}</p></div>',
-                unsafe_allow_html=True,
-            )
-            st.page_link(page, label=link_label, icon=":material/arrow_forward:")
+    for num, title, text, page in tools:
+        with st.container(key=f"tool_{num}"):
+            # Same left offset as the section headings above
+            c1, c2, c3 = st.columns([2, 6.5, 1.5], vertical_alignment="center")
+            c1.html(f'<div class="tool-num">{num}</div>')
+            c2.html(f'<div class="tool-title">{title}</div><div class="tool-text">{text}</div>')
+            c3.page_link(page, label="Open", icon=":material/arrow_forward:")
 
-    st.markdown("### How it works")
-    st.markdown("**The chatbot (Retrieval-Augmented Generation)**")
-    st.markdown(
-        '<div class="pipeline">'
-        '<div class="pipe-step"><b>1 · Ask</b>Your question</div><div class="pipe-arrow">→</div>'
-        '<div class="pipe-step"><b>2 · Embed</b>MiniLM sentence embeddings</div><div class="pipe-arrow">→</div>'
-        f'<div class="pipe-step"><b>3 · Retrieve</b>FAISS search over {n_docs} QA pairs</div><div class="pipe-arrow">→</div>'
-        '<div class="pipe-step"><b>4 · Add results</b>Your latest backtest numbers</div><div class="pipe-arrow">→</div>'
-        '<div class="pipe-step"><b>5 · Generate</b>Groq LLM writes a grounded answer</div>'
-        '</div>',
-        unsafe_allow_html=True,
+    # ----- 04: how it works, in two lines -----
+    theme.html(
+        '<div class="sec"><div class="label"><b>04</b> · How it works</div><h2>Under the hood</h2></div>'
+        '<div class="flow"><div class="label">The chatbot</div>'
+        f'<p>Your question<i>→</i>MiniLM embeddings<i>→</i>FAISS search over {n_docs:,} QA pairs'
+        '<i>→</i>a Groq LLM writes an answer grounded in them</p></div>'
+        '<div class="flow"><div class="label">The pairs model</div>'
+        '<p>Two assets<i>→</i>cointegration test<i>→</i>OLS hedge ratio β and the spread'
+        '<i>→</i>trade beyond ±1.2σ, exit near the mean<i>→</i>profit and loss</p></div>'
     )
-    st.markdown("**Pairs trading (course notebook model)**")
-    st.markdown(
-        '<div class="pipeline">'
-        '<div class="pipe-step"><b>1 · Choose</b>Two assets and a date range</div><div class="pipe-arrow">→</div>'
-        '<div class="pipe-step"><b>2 · Test</b>Cointegration (optional)</div><div class="pipe-arrow">→</div>'
-        '<div class="pipe-step"><b>3 · Hedge</b>OLS hedge ratio β and the spread</div><div class="pipe-arrow">→</div>'
-        '<div class="pipe-step"><b>4 · Trade</b>Enter beyond ±1.2σ, exit near the mean</div><div class="pipe-arrow">→</div>'
-        '<div class="pipe-step"><b>5 · Report</b>Spread chart and profit &amp; loss</div>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-    st.caption("Also included: a Soros-style **Trend Backtest** (moving averages and a trailing stop-loss) "
-               "and an **Evaluation** page measuring the chatbot's accuracy.")
-    st.page_link(backtest_pg, label="Open the Trend Backtest", icon=":material/arrow_forward:")
-    footer()
+    theme.footer()
+
 
 # =====================================================================
 # Page: Chatbot
 # =====================================================================
 def render_sources(sources, used_backtest=None):
-    """Show the QA pairs (and backtest results, if used) behind an answer."""
-    label = f"Sources used ({len(sources)}" + (" + your backtest)" if used_backtest else ")")
-    with st.expander(label, icon=":material/library_books:"):
+    """Show the QA pairs (and backtest results, if used) behind an answer, as a compact list."""
+    label = f"Sources · {len(sources)}" + (" + your backtest" if used_backtest else "")
+    with st.expander(label):
+        items = []
         if used_backtest:
-            st.markdown(f"**Your latest backtest results** · {used_backtest}")
-            st.divider()
+            items.append(f'<div class="src"><div class="src-meta">Your latest backtest results</div>'
+                         f'<div class="src-a">{escape(used_backtest)}</div></div>')
         for s in sources:
-            st.markdown(
-                f"**{s['label']}** · similarity {s['score']:.2f}  \n"
-                f"*Q: {s['question']}*  \n"
-                f"{s['answer']}"
+            items.append(
+                f'<div class="src"><div class="src-meta"><b>{escape(s["label"])}</b> · match {s["score"]:.2f}</div>'
+                f'<div class="src-q">{escape(s["question"])}</div>'
+                f'<div class="src-a">{escape(s["answer"])}</div></div>'
             )
-            st.divider()
+        st.html("".join(items))
 
 
-def question_buttons(questions, key_prefix):
-    """Questions as buttons in a 2-column grid. Returns the clicked question, if any."""
+def suggestion_list(questions, key):
+    """Questions as a numbered list of full-width rows. Returns the clicked question, if any."""
     clicked = None
-    for row in range(0, len(questions), 2):
-        cols = st.columns(2)
-        for col, q in zip(cols, questions[row:row + 2]):
-            if col.button(q, icon=":material/chat_bubble:", key=f"{key_prefix}_{q}"):
+    with st.container(key=f"suggest_{key}", gap=None):
+        for i, q in enumerate(questions, 1):
+            if st.button(f"{i:02d} {q}", key=f"{key}_{q}", type="tertiary", width="stretch",
+                         icon=":material/arrow_outward:", icon_position="right"):
                 clicked = q
     return clicked
+
+
+def speaker(role):
+    """Small label above a message ('You' / 'Soros Bot'); also lets the CSS style the two differently."""
+    who = "You" if role == "user" else "Soros Bot"
+    theme.html(f'<div class="who {role}">{who}</div>')
 
 
 def chatbot_page():
@@ -327,60 +275,63 @@ def chatbot_page():
                    if pairs_result is not None else None)
     trend_label = f"Trend: {results_label(trend_results)}" if trend_results else None
 
-    with st.sidebar:
-        st.markdown("### Chat settings")
-        topic = st.selectbox("Topic filter", ["All topics"] + labels)
-        show_sources = st.toggle("Show sources", value=True)
-        st.markdown("### Your results")
-        if pairs_label or trend_label:
-            use_results = st.toggle(
-                "Let the bot use my latest results", value=True,
-                help="Sends a summary of your latest backtests to the bot so it can explain your numbers.",
-            )
-            for text in (pairs_label, trend_label):
-                if text:
-                    st.caption(text)
-        else:
-            use_results = False
-            st.caption("Run a backtest on the Pairs Trading or Trend Backtest page, "
-                       "and the bot can explain your results.")
-        if st.button("Clear chat", icon=":material/delete:"):
-            st.session_state.messages = []
-            st.rerun()
-
-    page_header("💬", "Ask the Soros Bot",
-                "Answers are generated from our Soros, pairs trading and strategy QA data using "
-                "Retrieval-Augmented Generation (MiniLM + FAISS + Groq LLM).")
+    theme.html('<span class="chat-page"></span>')  # marker: narrows this page to a reading column
+    theme.page_header("01", "Ask the bot", "Ask the Soros Bot",
+                      f"Answers come from our {n_docs:,} questions and answers about George Soros, "
+                      "pairs trading and our strategies.", compact=True)
 
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
+    # ----- Toolbar: what the bot is using, plus settings in a popover (no sidebar) -----
+    with st.container(horizontal=True, vertical_alignment="center", key="chat_tools"):
+        status = st.empty()
+        with st.popover("Settings", icon=":material/tune:"):
+            topic = st.selectbox("Topic filter", ["All topics"] + labels,
+                                 help="Only search QA pairs from one topic.")
+            show_sources = st.toggle("Show sources", value=True)
+            if pairs_label or trend_label:
+                use_results = st.toggle(
+                    "Let the bot use my latest results", value=True,
+                    help="Sends a summary of your latest backtests to the bot so it can explain your numbers.",
+                )
+                for text in (pairs_label, trend_label):
+                    if text:
+                        st.caption(text)
+            else:
+                use_results = False
+                st.caption("Run a backtest on the Pairs Trading or Trend Backtest page, "
+                           "and the bot can explain your results.")
+        if st.session_state.messages and st.button("Clear chat", type="tertiary", icon=":material/delete:"):
+            st.session_state.messages = []
+            st.rerun()
+    using = [topic]
+    if use_results:
+        using += [t.split(":")[0] + " results" for t in (pairs_label, trend_label) if t]
+    status.html(f'<div class="label chat-status">Using · {" · ".join(escape(u) for u in using)}</div>')
+
     # A question sent from another page ("Ask the bot about these results")
     pending = st.session_state.pop("pending_question", None)
 
-    # Welcome message and example questions, shown before the first question
+    # Example questions, shown before the first question
     clicked = None
     if not st.session_state.messages and not pending:
-        with st.chat_message("assistant", avatar=BOT_AVATAR):
-            st.markdown(
-                "Hi! I'm the **Soros Trader Bot**. Ask me about George Soros's life, his theory "
-                "of reflexivity, how he timed trades and managed risk, how pairs trading and "
-                "cointegration work, or what your own backtest results mean. A few ideas to start:"
-            )
-        clicked = question_buttons(EXAMPLE_QUESTIONS, "example")
+        theme.html('<p class="chat-intro">Ask about George Soros\'s life, his theory of reflexivity, how he '
+                   'timed trades and managed risk, how pairs trading and cointegration work, or what your '
+                   'own backtest results mean.</p><div class="label">Try one of these</div>')
+        clicked = suggestion_list(EXAMPLE_QUESTIONS, "example")
         if use_results and pairs_label:
-            st.markdown(f'<div class="bt-note">About your pairs trade: <b>{pairs_label[7:]}</b></div>',
-                        unsafe_allow_html=True)
-            clicked = question_buttons(PAIRS_RESULT_QUESTIONS, "pairs_results") or clicked
+            theme.label(f"About your pairs trade · <b>{escape(pairs_label[7:])}</b>")
+            clicked = suggestion_list(PAIRS_RESULT_QUESTIONS, "pairs_results") or clicked
         if use_results and trend_label:
-            st.markdown(f'<div class="bt-note">About your trend backtest: <b>{trend_label[7:]}</b></div>',
-                        unsafe_allow_html=True)
-            clicked = question_buttons(RESULT_QUESTIONS, "results") or clicked
+            theme.label(f"About your trend backtest · <b>{escape(trend_label[7:])}</b>")
+            clicked = suggestion_list(RESULT_QUESTIONS, "results") or clicked
 
     # Replay the conversation so far
     for msg in st.session_state.messages:
         avatar = USER_AVATAR if msg["role"] == "user" else BOT_AVATAR
         with st.chat_message(msg["role"], avatar=avatar):
+            speaker(msg["role"])
             st.markdown(msg["content"])
             if show_sources and msg.get("sources"):
                 render_sources(msg["sources"], msg.get("used_backtest"))
@@ -405,9 +356,11 @@ def chatbot_page():
 
     st.session_state.messages.append({"role": "user", "content": question})
     with st.chat_message("user", avatar=USER_AVATAR):
+        speaker("user")
         st.markdown(question)
 
     with st.chat_message("assistant", avatar=BOT_AVATAR):
+        speaker("assistant")
         try:
             with st.spinner("Searching the knowledge base..."):
                 tokens, sources = rag.answer_stream(
@@ -428,7 +381,7 @@ def chatbot_page():
         "role": "assistant", "content": answer_text,
         "sources": sources, "used_backtest": used_backtest,
     })
-    st.rerun()  # redraw so the example buttons disappear after the first question
+    st.rerun()  # redraw so the example questions disappear after the first question
 
 # =====================================================================
 # Page: Strategy backtest
@@ -443,16 +396,7 @@ def cached_backtest(ticker, start, end, fast, slow, stop_loss, cost, capital):
 
 
 def chart_layout(fig, title, log_scale=False, percent=False, height=430):
-    fig.update_layout(
-        title=title, height=height, hovermode="x unified",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
-        margin=dict(l=10, r=10, t=70, b=10),
-    )
-    if log_scale:
-        fig.update_yaxes(type="log")
-    if percent:
-        fig.update_yaxes(tickformat=".0%")
-    return fig
+    return theme.chart_layout(fig, title, height=height, log_scale=log_scale, percent=percent)
 
 
 # ----- Single-stock charts -----
@@ -464,7 +408,7 @@ def price_chart(result, log_scale):
 
     fig = go.Figure()
     fig.add_trace(go.Scatter(x=data.index, y=data["Close"], name=f"{ticker} price",
-                             line=dict(width=1.6, color=BLUE)))
+                             line=dict(width=1.6, color=SECONDARY)))
     fig.add_trace(go.Scatter(x=data.index, y=data["fast_ma"], name=f"{p['fast']}-day MA",
                              line=dict(width=1.2, dash="dot", color=GOLD)))
     fig.add_trace(go.Scatter(x=data.index, y=data["slow_ma"], name=f"{p['slow']}-day MA",
@@ -483,7 +427,7 @@ def equity_chart(result, log_scale):
     fig.add_trace(go.Scatter(x=data.index, y=data["strategy_equity"], name="Soros-style strategy",
                              line=dict(color=GOLD, width=2)))
     fig.add_trace(go.Scatter(x=data.index, y=data["buy_hold_equity"], name="Buy & hold",
-                             line=dict(color=BLUE, width=1.6)))
+                             line=dict(color=SECONDARY, width=1.6)))
     fig.update_yaxes(tickprefix="$")
     return chart_layout(fig, "Portfolio value over time", log_scale)
 
@@ -492,7 +436,7 @@ def drawdown_chart(result):
     """How far each portfolio was below its previous peak, day by day."""
     data = result["data"]
     fig = go.Figure()
-    for col, name, color in [("buy_hold_equity", "Buy & hold", BLUE),
+    for col, name, color in [("buy_hold_equity", "Buy & hold", SECONDARY),
                              ("strategy_equity", "Soros-style strategy", GOLD)]:
         drawdown = data[col] / data[col].cummax() - 1
         fig.add_trace(go.Scatter(x=data.index, y=drawdown, name=name, fill="tozeroy",
@@ -562,7 +506,7 @@ def growth_comparison_chart(results, log_scale):
     """Portfolio value for every stock: strategy = solid line, buy & hold = dotted line."""
     fig = go.Figure()
     for i, (ticker, r) in enumerate(results.items()):
-        color = STOCK_COLORS[i % len(STOCK_COLORS)]
+        color = SERIES[i % len(SERIES)]
         data = r["data"]
         fig.add_trace(go.Scatter(x=data.index, y=data["strategy_equity"], name=f"{ticker} strategy",
                                  line=dict(color=color, width=2)))
@@ -576,7 +520,7 @@ def risk_return_chart(df):
     """Each stock's strategy and buy & hold as points: up and to the left is better."""
     fig = go.Figure()
     for i, row in df.iterrows():
-        color = STOCK_COLORS[i % len(STOCK_COLORS)]
+        color = SERIES[i % len(SERIES)]
         fig.add_trace(go.Scatter(
             x=[abs(row["Strategy max drawdown"]), abs(row["Buy & hold max drawdown"])],
             y=[row["Strategy CAGR"], row["Buy & hold CAGR"]],
@@ -595,12 +539,8 @@ def risk_return_chart(df):
                      range=[max(0, xs.min() - 6), xs.max() + 8])
     fig.update_yaxes(title="Yearly growth (CAGR, %)", ticksuffix="%",
                      range=[ys.min() - 6, ys.max() + 8])
-    fig.update_layout(
-        title="Risk vs return: up and to the left is better (● strategy, ◆ buy & hold)",
-        height=470, margin=dict(l=10, r=10, t=70, b=10),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
-    )
-    return fig
+    return theme.chart_layout(fig, "Risk vs return: up and to the left is better (● strategy, ◆ buy & hold)",
+                              height=470, unified=False)
 
 
 def metric_cards(metrics):
@@ -672,7 +612,7 @@ def trades_table(trades, ticker):
 def stock_detail(result, log_scale):
     """Full results for one stock: metric cards, charts, comparison table and trades."""
     p = result["params"]
-    st.markdown(f"#### {result['ticker']} · {p['start']} to {p['end']}")
+    theme.label(f"<b>{result['ticker']}</b> · {p['start']} to {p['end']}")
     metric_cards(result["metrics"])
     ask_about_metrics(result["ticker"])
     tab1, tab2, tab3 = st.tabs(["Price & signals", "Portfolio value", "Drawdown"])
@@ -685,30 +625,30 @@ def stock_detail(result, log_scale):
 
     left, right = st.columns([2, 3])
     with left:
-        st.markdown("**Full comparison**")
+        theme.label("Full comparison")
         st.dataframe(backtest.format_metrics(result["metrics"]))
     with right:
-        st.markdown(f"**All trades ({len(result['trades'])})**")
+        theme.label(f"All trades ({len(result['trades'])})")
         trades_table(result["trades"], result["ticker"])
 
 
 def ask_bot_panel(results):
     """Buttons that open the chatbot with a question about these results."""
     st.markdown(
-        f'<div class="bt-note">💬 <b>Ask the Soros Bot about these results</b> · '
+        f'<div class="bt-note"><b>Ask the Soros Bot about these results</b> · '
         f'{results_label(results)}</div>',
         unsafe_allow_html=True,
     )
-    clicked = question_buttons(RESULT_QUESTIONS, "ask")
+    clicked = theme.chips(RESULT_QUESTIONS, "ask")
     if clicked:
         st.session_state.pending_question = clicked
         st.switch_page(chat_page)
 
 
 def backtest_page():
-    page_header("📊", "Soros-Style Strategy Backtest",
-                "Test a trend-following strategy with a trailing stop-loss on up to four stocks, "
-                "and compare it with simply buying and holding.")
+    theme.page_header("03", "Trend backtest", "Soros-style trend backtest",
+                      "Test a trend-following strategy with a trailing stop-loss on up to four stocks, "
+                      "and compare it with simply buying and holding.")
 
     with st.expander("How the strategy works, in Soros's terms", icon=":material/lightbulb:"):
         st.markdown(
@@ -832,7 +772,7 @@ def backtest_page():
         ticker = list(results)[0]
 
     stock_detail(results[ticker], log_scale)
-    footer()
+    theme.footer()
 
 
 # =====================================================================
@@ -841,11 +781,12 @@ def backtest_page():
 import pairs_page as pairs_module  # noqa: E402  (the Pairs Trading page lives in its own file)
 from eval_page import evaluation_page  # noqa: E402  (the Evaluation page lives in its own file)
 
-home = st.Page(home_page, title="Home", icon=":material/home:", default=True)
-chat_page = st.Page(chatbot_page, title="Ask Soros Bot", icon=":material/forum:")
-pairs_pg = st.Page(pairs_module.pairs_page, title="Pairs Trading", icon=":material/compare_arrows:")
-backtest_pg = st.Page(backtest_page, title="Trend Backtest", icon=":material/candlestick_chart:")
-eval_pg = st.Page(evaluation_page, title="Evaluation", icon=":material/analytics:")
+# Text-only links (like lenis.dev); url_path gives short, readable addresses
+home = st.Page(home_page, title="Home", default=True)
+chat_page = st.Page(chatbot_page, title="Ask the Bot", url_path="ask")
+pairs_pg = st.Page(pairs_module.pairs_page, title="Pairs Trading", url_path="pairs")
+backtest_pg = st.Page(backtest_page, title="Trend Backtest", url_path="trend")
+eval_pg = st.Page(evaluation_page, title="Evaluation", url_path="evaluation")
 pairs_module.CHAT_PAGE = chat_page  # lets the Pairs Trading page open the chat
 
 st.navigation([home, chat_page, pairs_pg, backtest_pg, eval_pg], position="top").run()

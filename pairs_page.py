@@ -398,11 +398,19 @@ def backtest_tab():
                 st.error(f"Could not run the backtest: {e}")
                 return
 
-    if "pairs_result" not in st.session_state:
+    res = st.session_state.get("pairs_result")
+    if res is None:
         st.markdown('<div class="bt-note">Choose a pair and dates, then click <b>Run pairs backtest</b> '
                     'to see the spread, the trades and the profit and loss.</div>', unsafe_allow_html=True)
         return
-    render_results(st.session_state.pairs_result, st.session_state.get("pairs_show_coint", True))
+    # Don't show the last run's results for a pair that is no longer selected
+    if (x, y) != (res["asset_x"], res["asset_y"]):
+        chosen = f"<b>{y} vs {x}</b>" if x and y else "a new pair"
+        st.markdown(f'<div class="bt-note">You picked {chosen}. Click <b>Run pairs backtest</b> to see its '
+                    f'results (the results shown before were for {res["asset_y"]} vs {res["asset_x"]}).</div>',
+                    unsafe_allow_html=True)
+        return
+    render_results(res, st.session_state.get("pairs_show_coint", True))
 
 
 # =====================================================================
@@ -437,20 +445,23 @@ def group_tab():
             key="group_tickers", help="The course notebook's example is gold (GC=F), crude oil (CL=F) and "
                                       "bitcoin (BTC-USD).",
         )
+        tickers = list(dict.fromkeys(t.strip().upper() for t in tickers if t.strip()))
+        current = ("group", tuple(tickers), str(gstart), str(gend))
         run = st.button("Test all pairs", type="primary", icon=":material/science:")
         if run:
-            tickers = list(dict.fromkeys(t.strip().upper() for t in tickers if t.strip()))
             if len(tickers) < 2:
                 st.warning("Pick at least two assets.")
                 return
             with st.spinner("Downloading prices and testing every pair..."):
                 try:
                     st.session_state.group_result = cached_group(tuple(tickers), str(gstart), str(gend))
+                    st.session_state.group_inputs = current
                 except Exception as e:
                     st.error(f"Could not run the test: {e}")
                     return
     else:
         sector = st.selectbox("Sector", SECTORS, index=None, placeholder="Choose a sector", key="group_sector")
+        current = ("sector", sector, str(gstart), str(gend))
         run = st.button(f"Test all pairs in {sector}" if sector else "Test all pairs in this sector",
                         type="primary", icon=":material/science:")
         if run and not sector:
@@ -459,6 +470,7 @@ def group_tab():
             listed = tuple((p["x"], p["y"], f"{p['x']} vs {p['y']}") for p in pairs_in(sector))
             with st.spinner(f"Testing {len(listed)} pairs..."):
                 st.session_state.group_result = cached_listed_pairs(listed, str(gstart), str(gend))
+                st.session_state.group_inputs = current
         if EXCLUDED:
             with st.expander("Pairs from the article we couldn't include"):
                 for name, reason in EXCLUDED:
@@ -466,6 +478,11 @@ def group_tab():
 
     table = st.session_state.get("group_result")
     if table is None:
+        return
+    # Don't show results for a sector, assets or dates that are no longer selected
+    if st.session_state.get("group_inputs") != current:
+        st.markdown('<div class="bt-note">Your choices changed. Click the test button above to see the '
+                    'results for them.</div>', unsafe_allow_html=True)
         return
 
     tested = table.dropna(subset=["p_value"])

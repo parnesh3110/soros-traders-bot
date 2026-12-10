@@ -27,6 +27,3 @@ secondaryBackgroundColor = "#121110"
 
 [client]
 toolbarMode = "minimal"              # hides the developer "Deploy" button
-
-[server]
-enableStaticServing = true           # serves the static/ folder (the Soros photos) at /app/static/

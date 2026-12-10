@@ -9,6 +9,9 @@ labels and thin dividers. The Home page shows two black-and-white photos of Geor
 that fade with scrolling. Fonts and base colors are set in .streamlit/config.toml; keep
 the two in sync.
 """
+import base64
+from pathlib import Path
+
 import streamlit as st
 
 # ---------- Colors ----------
@@ -111,6 +114,8 @@ CSS = """
 @media (max-width: 900px) { .sec, .prose, .flow { grid-template-columns: 1fr; } }
 
 /* ----- Home: Soros photos behind the page, driven by scrolling -----
+   The photos are embedded in the CSS as data URIs (see PHOTOS below), so they show however the
+   app is hosted: no static file serving or URL paths involved.
    Photo 1 (2012) sits on the right of the hero and dims as the hero scrolls away.
    Photo 2 (LSE, 2002) fades in on the left while the statement section is on screen.
    Browsers without scroll-driven animations get a calm, static version. */
@@ -120,12 +125,12 @@ CSS = """
 .stApp:has(.home-page)::before, .stApp:has(.home-page)::after { content: ""; position: fixed; top: 0; bottom: 0;
   width: 62vw; z-index: 0; pointer-events: none; background-repeat: no-repeat; background-size: cover;
   filter: grayscale(1) contrast(.95) brightness(.62); }
-.stApp:has(.home-page)::before { right: 0; background-image: url("/app/static/soros-festival-2012.jpg");
+.stApp:has(.home-page)::before { right: 0; background-image: var(--photo-festival);
   background-position: 50% 30%;
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.4) 35%, #000 72%);
           mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.4) 35%, #000 72%);
   animation: photo-a linear both; animation-timeline: --hero; animation-range: exit 0% exit 100%; }
-.stApp:has(.home-page)::after { left: 0; opacity: 0; background-image: url("/app/static/soros-lse-2002.jpg");
+.stApp:has(.home-page)::after { left: 0; opacity: 0; background-image: var(--photo-lse);
   background-position: 46% 35%;
   -webkit-mask-image: linear-gradient(270deg, transparent 0%, rgba(0,0,0,.4) 35%, #000 72%);
           mask-image: linear-gradient(270deg, transparent 0%, rgba(0,0,0,.4) 35%, #000 72%);
@@ -166,7 +171,7 @@ CSS = """
 .ph .label { margin: 0; }
 .ph:not(.compact) { position: relative; isolation: isolate; }
 .ph:not(.compact)::after { content: ""; position: absolute; z-index: -1; top: -4.5rem; bottom: 0; right: -5rem;
-  width: min(52vw, 780px); background: url("/app/static/soros-lse-2002.jpg") 48% 32% / cover no-repeat;
+  width: min(52vw, 780px); background: var(--photo-lse) 48% 32% / cover no-repeat;
   filter: grayscale(1) contrast(.95); opacity: .22;
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 65%), linear-gradient(0deg, transparent 0%, #000 50%);
   -webkit-mask-composite: source-in;
@@ -338,6 +343,25 @@ CSS = """
 .foot .serif { font-size: 1.15rem; color: var(--text); }
 </style>
 """
+
+
+# ---------- Photos of George Soros (credits in footer()) ----------
+# Read from static/ and embedded in the CSS as base64 data URIs. Streamlit sends a large
+# message to the browser once per session and then reuses it, so this costs one download.
+PHOTO_DIR = Path(__file__).parent / "static"
+
+
+def _data_uri(name):
+    path = PHOTO_DIR / name
+    if not path.exists():  # the page still works without the photo
+        return ""
+    return "data:image/jpeg;base64," + base64.b64encode(path.read_bytes()).decode()
+
+
+# Each photo is defined once as a CSS variable and reused (the LSE photo appears in two places)
+_PHOTO_VARS = (f':root {{ --photo-festival: url("{_data_uri("soros-festival-2012.jpg")}"); '
+               f'--photo-lse: url("{_data_uri("soros-lse-2002.jpg")}"); }}')
+CSS = CSS.replace("<style>", "<style>\n" + _PHOTO_VARS, 1)
 
 
 def apply():

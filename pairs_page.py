@@ -198,10 +198,10 @@ def pvalue_chart(table):
 # Tab 1: backtest a pair
 # =====================================================================
 def choose_pair():
-    """Pair picker. Returns (x, y, note)."""
+    """Pair picker. Returns (x, y); nothing is picked until the user chooses (None)."""
     st.session_state.setdefault("pair_source", "Suggested pairs")
-    st.session_state.setdefault("custom_x", "GC=F")
-    st.session_state.setdefault("custom_y", "BTC-USD")
+    st.session_state.setdefault("custom_x", None)
+    st.session_state.setdefault("custom_y", None)
 
     source = st.segmented_control("Choose a pair", ["Suggested pairs", "Any two tickers"], key="pair_source")
     if source == "Any two tickers":
@@ -209,25 +209,26 @@ def choose_pair():
         options = list(universe)
         # A ticker loaded from another tab (or typed earlier) may not be in the list: keep it selectable
         for k in ("custom_x", "custom_y"):
-            if st.session_state[k] not in options:
+            if st.session_state[k] and st.session_state[k] not in options:
                 options.append(st.session_state[k])
         c1, c2 = st.columns(2)
-        x = c1.selectbox("Asset X (independent)", options, key="custom_x",
+        x = c1.selectbox("Asset X (independent)", options, key="custom_x", placeholder="Choose an asset",
                          format_func=lambda t: universe.get(t, t), accept_new_options=True,
                          help="Any stock from the 50 suggested pairs, from any sector, "
                               "or type any Yahoo Finance ticker, e.g. SPY or ETH-USD.")
-        y = c2.selectbox("Asset Y (dependent)", options, key="custom_y",
+        y = c2.selectbox("Asset Y (dependent)", options, key="custom_y", placeholder="Choose an asset",
                          format_func=lambda t: universe.get(t, t), accept_new_options=True)
         x, y = (x or "").strip().upper(), (y or "").strip().upper()
         note = ""
     else:
         c1, c2 = st.columns([1, 2])
-        sector = c1.selectbox("Sector", SECTORS, key="pair_sector")
-        options = pairs_in(sector)
-        i = c2.selectbox("Pair", range(len(options)), format_func=lambda k: pair_label(options[k]),
-                         key=f"pair_pick_{sector}")
-        x, y, note = options[i]["x"], options[i]["y"], options[i]["note"]
-        if sector != NOTEBOOK_LABEL:
+        sector = c1.selectbox("Sector", SECTORS, index=None, placeholder="Choose a sector", key="pair_sector")
+        options = pairs_in(sector) if sector else []
+        i = c2.selectbox("Pair", range(len(options)), index=None, format_func=lambda k: pair_label(options[k]),
+                         placeholder="Choose a pair" if sector else "Choose a sector first",
+                         disabled=not sector, key=f"pair_pick_{sector}")
+        x, y, note = (options[i]["x"], options[i]["y"], options[i]["note"]) if i is not None else (None, None, "")
+        if sector and sector != NOTEBOOK_LABEL:
             st.caption(f"Suggested pairs from [50 well-known pairs that hedge funds trade]({SOURCE_URL}). "
                        "The article treats them as candidates that still need a cointegration test.")
 
@@ -381,9 +382,10 @@ def backtest_tab():
                                    "the backtest runs either way.")
         submitted = st.form_submit_button("Run pairs backtest", type="primary", icon=":material/play_arrow:")
 
-    if submitted or "pairs_result" not in st.session_state:
+    # Runs only when the button is pressed (nothing is picked or run before that)
+    if submitted:
         if not x or not y:
-            st.warning("Enter two tickers.")
+            st.warning("Choose a pair first: a suggested pair, or any two assets.")
             return
         if start >= end:
             st.warning("The start date must be before the end date.")
@@ -396,6 +398,10 @@ def backtest_tab():
                 st.error(f"Could not run the backtest: {e}")
                 return
 
+    if "pairs_result" not in st.session_state:
+        st.markdown('<div class="bt-note">Choose a pair and dates, then click <b>Run pairs backtest</b> '
+                    'to see the spread, the trades and the profit and loss.</div>', unsafe_allow_html=True)
+        return
     render_results(st.session_state.pairs_result, st.session_state.get("pairs_show_coint", True))
 
 
@@ -427,8 +433,9 @@ def group_tab():
         tickers = st.multiselect(
             "Assets (2 to 6): every pair among them is tested",
             ["GC=F", "CL=F", "BTC-USD", "SI=F", "ETH-USD", "SPY", "QQQ", "KO", "PEP", "XOM", "CVX"],
-            default=["GC=F", "CL=F", "BTC-USD"], max_selections=6, accept_new_options=True,
-            key="group_tickers", help="Defaults to the notebook's example: gold, crude oil and bitcoin.",
+            default=[], max_selections=6, accept_new_options=True, placeholder="Choose 2 to 6 assets",
+            key="group_tickers", help="The course notebook's example is gold (GC=F), crude oil (CL=F) and "
+                                      "bitcoin (BTC-USD).",
         )
         run = st.button("Test all pairs", type="primary", icon=":material/science:")
         if run:
@@ -443,9 +450,12 @@ def group_tab():
                     st.error(f"Could not run the test: {e}")
                     return
     else:
-        sector = st.selectbox("Sector", SECTORS, key="group_sector")
-        run = st.button(f"Test all pairs in {sector}", type="primary", icon=":material/science:")
-        if run:
+        sector = st.selectbox("Sector", SECTORS, index=None, placeholder="Choose a sector", key="group_sector")
+        run = st.button(f"Test all pairs in {sector}" if sector else "Test all pairs in this sector",
+                        type="primary", icon=":material/science:")
+        if run and not sector:
+            st.warning("Choose a sector first.")
+        elif run:
             listed = tuple((p["x"], p["y"], f"{p['x']} vs {p['y']}") for p in pairs_in(sector))
             with st.spinner(f"Testing {len(listed)} pairs..."):
                 st.session_state.group_result = cached_listed_pairs(listed, str(gstart), str(gend))

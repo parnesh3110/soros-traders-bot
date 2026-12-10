@@ -785,7 +785,7 @@ def backtest_page():
         selected = st.multiselect(
             f"Stocks of interest (up to {MAX_STOCKS})",
             POPULAR_TICKERS,
-            default=["NVDA"],
+            default=[],
             max_selections=MAX_STOCKS,
             accept_new_options=True,
             placeholder="Pick from the list, or type any ticker and press Enter",
@@ -811,8 +811,8 @@ def backtest_page():
 
         submitted = st.form_submit_button("Run backtest", type="primary", icon=":material/play_arrow:")
 
-    # Run on button press, and once automatically with the defaults on the first visit
-    if submitted or "bt_results" not in st.session_state:
+    # Runs only when the button is pressed (nothing is picked or run before that)
+    if submitted:
         tickers = list(dict.fromkeys(t.strip().upper() for t in selected if t.strip()))
         if not tickers:
             st.warning("Pick at least one stock.")
@@ -837,6 +837,10 @@ def backtest_page():
         st.session_state.bt_results = results
         st.session_state.bt_errors = errors
 
+    if "bt_results" not in st.session_state:
+        theme.html('<div class="bt-note">Pick your stocks and settings, then click <b>Run backtest</b> '
+                   'to see the results.</div>')
+        return
     results = st.session_state.bt_results
     for err in st.session_state.get("bt_errors", []):
         st.warning(f"Skipped {err}")

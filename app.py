@@ -5,7 +5,8 @@ Run with:  streamlit run app.py
 Pages:
   Home              - landing page: the idea (reflexivity), the three tools, how they work
   01 Ask the Bot    - RAG chatbot over our Soros + strategy QA data (Part I),
-                      which can also explain the user's latest backtest results
+                      which can also explain the user's latest backtest results.
+                      A left pane lists past chats (saved by chat_history.py).
   02 Pairs Trading  - the course's pairs trading model (pairs_page.py)
   03 Trend Backtest - stock selection + Soros-style strategy backtest (Part II)
 The look (colors, CSS, headers, chart style) lives in theme.py.
@@ -18,6 +19,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import backtest
+import chat_history
 import rag
 import theme
 from theme import GOLD, GREEN, MUTED, RED, SECONDARY, SERIES
@@ -245,21 +247,116 @@ def render_sources(sources, used_backtest=None):
         st.html("".join(items))
 
 
-def suggestion_list(questions, key):
-    """Questions as a numbered list of full-width rows. Returns the clicked question, if any."""
+def suggestion_chips(questions, key):
+    """Suggested questions as a centered, wrapping row of pills. Returns the clicked question, if any."""
     clicked = None
-    with st.container(key=f"suggest_{key}", gap=None):
-        for i, q in enumerate(questions, 1):
-            if st.button(f"{i:02d} {q}", key=f"{key}_{q}", type="tertiary", width="stretch",
-                         icon=":material/arrow_outward:", icon_position="right"):
+    with st.container(horizontal=True, horizontal_alignment="center", key=f"suggest_{key}"):
+        for q in questions:
+            if st.button(q, key=f"{key}_{q}"):
                 clicked = q
     return clicked
 
 
 def speaker(role):
-    """Small label above a message ('You' / 'Soros Bot'); also lets the CSS style the two differently."""
-    who = "You" if role == "user" else "Soros Bot"
-    theme.html(f'<div class="who {role}">{who}</div>')
+    """Invisible marker inside each message so the CSS can style user bubbles and bot answers
+    differently (the bot's answers get a small gold mark, like a signature)."""
+    theme.html(f'<div class="who {role}"></div>')
+
+
+# ----- Chat history (left pane) -----
+def _new_chat():
+    st.session_state.chat_id = None
+    st.session_state.messages = []
+
+
+def _open_chat(chat_id):
+    st.session_state.chat_id = chat_id
+    st.session_state.messages = st.session_state.chats[chat_id]["messages"]
+
+
+def _rename_chat(chat_id):
+    title = st.session_state.get(f"rename_{chat_id}", "").strip()
+    if title:
+        st.session_state.chats[chat_id]["title"] = title
+        chat_history.save(st.session_state.chat_uid, st.session_state.chats)
+
+
+def _delete_chat(chat_id):
+    st.session_state.chats.pop(chat_id, None)
+    chat_history.save(st.session_state.chat_uid, st.session_state.chats)
+    if st.session_state.chat_id == chat_id:
+        _new_chat()
+
+
+def _regenerate():
+    """Drop the last answer and ask its question again."""
+    msgs = st.session_state.messages
+    if len(msgs) >= 2 and msgs[-1]["role"] == "assistant":
+        msgs.pop()
+        st.session_state.retry_question = msgs.pop()["content"]
+
+
+def chat_sidebar(pairs_label, trend_label):
+    """The left pane: new chat, search, past chats grouped by date, and settings.
+    Returns the settings (topic, show_sources, use_results)."""
+    chats = st.session_state.chats
+    with st.sidebar:
+        theme.html('<div class="sb-brand"><span>✦</span> Soros Bot</div>')
+        st.button("New chat", icon=":material/edit_square:", on_click=_new_chat, width="stretch", key="sb_new")
+        query = st.text_input("Search chats", placeholder="Search chats", label_visibility="collapsed",
+                              icon=":material/search:", key="sb_search").strip().casefold()
+
+        items = sorted(chats.values(), key=lambda c: c["updated"], reverse=True)
+        if query:
+            items = [c for c in items if query in c["title"].casefold()
+                     or any(query in m["content"].casefold() for m in c["messages"])]
+        if not chats:
+            theme.html('<div class="sb-empty">Your chats will appear here.</div>')
+        elif not items:
+            theme.html('<div class="sb-empty">No chats match your search.</div>')
+
+        heading = None
+        for c in items:
+            group = chat_history.group_name(c["updated"])
+            if group != heading:
+                theme.html(f'<div class="sb-group">{group}</div>')
+                heading = group
+            cid = c["id"]
+            active = cid == st.session_state.chat_id
+            with st.container(horizontal=True, vertical_alignment="center", gap=None,
+                              key=f"hist{'_active' if active else ''}_{cid}"):
+                st.button(c["title"], key=f"open_{cid}", on_click=_open_chat, args=(cid,),
+                          type="tertiary", width="stretch", help=c["title"] if len(c["title"]) > 30 else None)
+                with st.popover("", icon=":material/more_horiz:"):
+                    st.text_input("Rename", value=c["title"], key=f"rename_{cid}")
+                    st.button("Save name", key=f"ren_{cid}", on_click=_rename_chat, args=(cid,),
+                              icon=":material/edit:", width="stretch")
+                    st.download_button("Download", chat_history.to_markdown(c), key=f"dl_{cid}",
+                                       file_name=f"soros-bot-{c['created'][:10]}-{cid}.md", mime="text/markdown",
+                                       icon=":material/download:", width="stretch")
+                    st.button("Delete", key=f"del_{cid}", on_click=_delete_chat, args=(cid,),
+                              icon=":material/delete:", width="stretch")
+
+        theme.html('<div class="sb-spacer"></div>')
+        with st.expander("Settings", icon=":material/tune:"):
+            topic = st.selectbox("Topic filter", ["All topics"] + labels, key="chat_topic",
+                                 help="Only search QA pairs from one topic.")
+            show_sources = st.toggle("Show sources", value=True, key="chat_show_sources")
+            if pairs_label or trend_label:
+                use_results = st.toggle(
+                    "Let the bot use my latest results", value=True, key="chat_use_results",
+                    help="Sends a summary of your latest backtests to the bot so it can explain your numbers.",
+                )
+                for text in (pairs_label, trend_label):
+                    if text:
+                        st.caption(text)
+            else:
+                use_results = False
+                st.caption("Run a backtest on the Pairs Trading or Trend Backtest page, "
+                           "and the bot can explain your results.")
+        theme.html('<div class="sb-note">Chats are saved for this browser address. '
+                   'Anyone with the full link can open them.</div>')
+    return topic, show_sources, use_results
 
 
 def chatbot_page():
@@ -273,56 +370,50 @@ def chatbot_page():
     trend_label = f"Trend: {results_label(trend_results)}" if trend_results else None
 
     theme.html('<span class="chat-page"></span>')  # marker: narrows this page to a reading column
-    theme.page_header("01", "Ask the bot", "Ask the Soros Bot",
-                      f"Answers come from our {n_docs:,} questions and answers about George Soros, "
-                      "pairs trading and our strategies.", compact=True)
 
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
+    # Saved chats for this browser (loaded once per session, or again if the address changes)
+    uid = st.session_state.chat_uid
+    if st.session_state.get("chats_uid") != uid:
+        st.session_state.chats = chat_history.load(uid)
+        st.session_state.chats_uid = uid
+        _new_chat()
+    st.session_state.setdefault("chat_id", None)
+    st.session_state.setdefault("messages", [])
+    chats = st.session_state.chats
 
-    # ----- Toolbar: what the bot is using, plus settings in a popover (no sidebar) -----
-    with st.container(horizontal=True, vertical_alignment="center", key="chat_tools"):
-        status = st.empty()
-        with st.popover("Settings", icon=":material/tune:"):
-            topic = st.selectbox("Topic filter", ["All topics"] + labels,
-                                 help="Only search QA pairs from one topic.")
-            show_sources = st.toggle("Show sources", value=True)
-            if pairs_label or trend_label:
-                use_results = st.toggle(
-                    "Let the bot use my latest results", value=True,
-                    help="Sends a summary of your latest backtests to the bot so it can explain your numbers.",
-                )
-                for text in (pairs_label, trend_label):
-                    if text:
-                        st.caption(text)
-            else:
-                use_results = False
-                st.caption("Run a backtest on the Pairs Trading or Trend Backtest page, "
-                           "and the bot can explain your results.")
-        if st.session_state.messages and st.button("Clear chat", type="tertiary", icon=":material/delete:"):
-            st.session_state.messages = []
-            st.rerun()
+    # A question sent from another page ("Ask the bot about these results") starts a new chat
+    pending = st.session_state.pop("pending_question", None)
+    if pending and st.session_state.messages:
+        _new_chat()
+    retry = st.session_state.pop("retry_question", None)
+
+    topic, show_sources, use_results = chat_sidebar(pairs_label, trend_label)
+
+    # ----- Top bar: this chat's title and what the bot is using -----
+    current = chats.get(st.session_state.chat_id)
     using = [topic]
     if use_results:
         using += [t.split(":")[0] + " results" for t in (pairs_label, trend_label) if t]
-    status.html(f'<div class="label chat-status">Using · {" · ".join(escape(u) for u in using)}</div>')
+    with st.container(horizontal=True, vertical_alignment="center", key="chat_tools"):
+        theme.html(f'<div class="chat-title">{escape(current["title"]) if current else "New chat"}</div>')
+        theme.html(f'<div class="label chat-status">Using · {" · ".join(escape(u) for u in using)}</div>')
 
-    # A question sent from another page ("Ask the bot about these results")
-    pending = st.session_state.pop("pending_question", None)
-
-    # Example questions, shown before the first question
+    # Welcome screen with suggested questions, shown before the first question
     clicked = None
-    if not st.session_state.messages and not pending:
-        theme.html('<p class="chat-intro">Ask about George Soros\'s life, his theory of reflexivity, how he '
-                   'timed trades and managed risk, how pairs trading and cointegration work, or what your '
-                   'own backtest results mean.</p><div class="label">Try one of these</div>')
-        clicked = suggestion_list(EXAMPLE_QUESTIONS, "example")
+    if not st.session_state.messages and not pending and not retry:
+        theme.html(
+            '<div class="chat-hello reveal"><div class="mark">✦</div>'
+            '<h1>What would you like to know?</h1>'
+            '<p>Ask about George Soros, reflexivity, pairs trading, or your own backtest results. '
+            f'Answers come from our {n_docs:,} questions and answers, with sources.</p></div>'
+        )
+        clicked = suggestion_chips(EXAMPLE_QUESTIONS, "example")
         if use_results and pairs_label:
-            theme.label(f"About your pairs trade · <b>{escape(pairs_label[7:])}</b>")
-            clicked = suggestion_list(PAIRS_RESULT_QUESTIONS, "pairs_results") or clicked
+            theme.html(f'<div class="chat-label">About your pairs trade · <b>{escape(pairs_label[7:])}</b></div>')
+            clicked = suggestion_chips(PAIRS_RESULT_QUESTIONS, "pairs_results") or clicked
         if use_results and trend_label:
-            theme.label(f"About your trend backtest · <b>{escape(trend_label[7:])}</b>")
-            clicked = suggestion_list(RESULT_QUESTIONS, "results") or clicked
+            theme.html(f'<div class="chat-label">About your trend backtest · <b>{escape(trend_label[7:])}</b></div>')
+            clicked = suggestion_chips(RESULT_QUESTIONS, "results") or clicked
 
     # Replay the conversation so far
     for msg in st.session_state.messages:
@@ -332,8 +423,11 @@ def chatbot_page():
             st.markdown(msg["content"])
             if show_sources and msg.get("sources"):
                 render_sources(msg["sources"], msg.get("used_backtest"))
+    if st.session_state.messages and st.session_state.messages[-1]["role"] == "assistant":
+        st.button("Regenerate", type="tertiary", icon=":material/refresh:", key="regen", on_click=_regenerate,
+                  help="Ask the last question again for a new answer.")
 
-    question = st.chat_input("Ask about Soros, pairs trading, or your backtest results...") or clicked or pending
+    question = st.chat_input("Message the Soros Bot...") or clicked or pending or retry
     if not question:
         return
 
@@ -359,7 +453,7 @@ def chatbot_page():
     with st.chat_message("assistant", avatar=BOT_AVATAR):
         speaker("assistant")
         try:
-            with st.spinner("Searching the knowledge base..."):
+            with st.spinner("Thinking..."):
                 tokens, sources = rag.answer_stream(
                     question,
                     label=None if topic == "All topics" else topic,
@@ -378,7 +472,17 @@ def chatbot_page():
         "role": "assistant", "content": answer_text,
         "sources": sources, "used_backtest": used_backtest,
     })
-    st.rerun()  # redraw so the example questions disappear after the first question
+
+    # Save the chat (a new chat gets its first question as its title)
+    cid = st.session_state.chat_id
+    if cid not in chats:
+        cid = chat_history.new_chat_id()
+        chats[cid] = {"id": cid, "title": chat_history.title_from(st.session_state.messages[0]["content"]),
+                      "created": chat_history.now(), "messages": st.session_state.messages}
+        st.session_state.chat_id = cid
+    chats[cid]["updated"] = chat_history.now()
+    chat_history.save(uid, chats)
+    st.rerun()  # redraw: the new chat appears in the left pane, the welcome screen disappears
 
 # =====================================================================
 # Page: Strategy backtest
@@ -783,5 +887,6 @@ chat_page = st.Page(chatbot_page, title="Ask the Bot", url_path="ask")
 pairs_pg = st.Page(pairs_module.pairs_page, title="Pairs Trading", url_path="pairs")
 backtest_pg = st.Page(backtest_page, title="Trend Backtest", url_path="trend")
 pairs_module.CHAT_PAGE = chat_page  # lets the Pairs Trading page open the chat
+chat_history.user_id()  # keeps this browser's chat-history id in the address on every page
 
 st.navigation([home, chat_page, pairs_pg, backtest_pg], position="top").run()
